@@ -1,4 +1,5 @@
 import os from "node:os";
+import "./run.mjs";
 import { statfsSync } from "node:fs";
 import { createServer } from "node:net";
 import { spawnSync } from "node:child_process";
@@ -38,6 +39,8 @@ for (const name of [
     " " +
     (name === "kubectl"
       ? "version --client"
+      : name === "docker compose"
+        ? "version"
       : name === "helm"
         ? "version --short"
         : "--version")
@@ -79,5 +82,5 @@ console.log(
   os.freemem() < 8 * 2 ** 30
     ? "Recommended: Lite."
     : "Recommended: Standard when available.",
-  "Use pnpm dev on Windows x64 without Docker or pnpm dev:lite with Docker Compose.",
+  "Use pnpm dev with Docker Compose or pnpm dev:windows for the separate native database.",
 );

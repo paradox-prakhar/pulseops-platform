@@ -9,7 +9,7 @@ export default defineConfig({
       "postgresql://pulseops:" +
         process.env.POSTGRES_PASSWORD +
         "@127.0.0.1:" +
-        (process.platform === "win32" ? 55433 : 55432) +
+        55432 +
         "/pulseops_control",
   },
 });

@@ -1,4 +1,14 @@
-# Test evidence for the first checkpoint
+# Docker Lite checkpoint
+
+- WinGet verified the Docker Desktop installer. Docker Desktop 4.103.0 installed per user. Docker CLI and server 29.10.2, Compose 5.8.1 and WSL 2.7.12 were used.
+- Compose configuration validated. PostgreSQL, Redis and Mailpit reached healthy status. Both migrations applied to the new volume. The importer checked the source snapshot against the empty-target import in a transaction and verified it again after stop and start. One unverified account, zero organizations and zero projects were present. No sessions or pending links were imported. The subsequent migration run had no pending changes.
+- Production builds, strict types, lint and five Jest permission cases passed. The native and Lite isolated integration runs both passed. The tests exercised verification replacement, Redis TTL and password-reset invalidation in Lite, reauthentication, rotation of cookies, final-owner protection, role changes, removal, invitation revocation, environment editing, tenant isolation, permission denial, Socket.IO subscriptions and reconnect refresh.
+- The first cold startup exceeded the old ten-second deadline. The test fixture now polls readiness with a 45-second limit. A role-denial assertion initially used a deliberately expired session. It now signs the user back in before checking permissions.
+- Chrome passed all three scenarios in 23.9 seconds on the final Docker run. The checks include restoring setup drafts after reload, keyboard command search, creating and revoking a team invitation, audit history, project editing, live connection status, responsive widths, sign-out, recovery and reduced motion. The axe scan initially identified a mismatched accessible label for refresh. The final WCAG A/AA rule scan across six public routes reported no violations. This is not a full accessibility certification.
+- The recovery script stopped just the project Redis service. Readiness returned 200, then 503 during failure, then 200 after automatic reconnection. Liveness returned 200 throughout. The default development launcher reported the Lite profile and a fresh verification link arrived in Mailpit.
+- Test artifacts stay in the ignored test-results and .local directories. The integration runner drops its own disposable test database after each run.
+
+## Earlier native checkpoint
 
 Windows 11 x64, Node 24.16.0, pnpm 12.18.0, Chrome and PostgreSQL 18.7. The detailed matrix is in FINAL_QA_REPORT.md.
 

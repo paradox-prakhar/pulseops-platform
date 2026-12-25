@@ -95,6 +95,30 @@ export class Auth {
     if (!user.verified) await this.issue(user, "VERIFY", hash);
     return { ok: true };
   }
+  @Post("resend-verification") async resend(@Body() input: unknown) {
+    const data = z.strictObject({ email }).parse(input);
+    limit("mail:" + data.email, 4);
+    const user = await this.db.user.findUnique({ where: data });
+    if (user && !user.verified) await this.issue(user, "VERIFY");
+    return { ok: true };
+  }
+  @Post("reauth") async reauth(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() input: unknown,
+  ) {
+    const s = await this.db.authenticate(req);
+    limit("reauth:" + s.userId);
+    const data = z.strictObject({ password }).parse(input);
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: s.userId },
+    });
+    if (!(await matches(data.password, user.password)))
+      throw new BadRequestException("Incorrect password.");
+    const raw = await this.db.$transaction((tx) => this.db.rotate(tx, s, true));
+    await this.db.present(res, s, raw);
+    return { ok: true };
+  }
   @Post("forgot-password") async forgot(@Body() input: unknown) {
     const data = z.strictObject({ email }).parse(input);
     limit("mail:" + data.email, 4);
@@ -178,6 +202,7 @@ export class Auth {
       },
       { isolationLevel: "Serializable" },
     );
+    await this.db.redis?.del("sid:" + key(req));
     await this.db.redis?.set("sid:" + hash, user.id, { EX: idle });
     res.cookie("pulse_session", raw, { ...options, maxAge: 43200000 });
     return { ok: true };

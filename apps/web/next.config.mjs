@@ -19,7 +19,7 @@ export default {
             value:
               "default-src 'self'; script-src 'self' 'unsafe-inline' " +
               (process.env.NODE_ENV === "development" ? "'unsafe-eval' " : "") +
-              "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; connect-src 'self' ws://127.0.0.1:3000",
+              "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; connect-src 'self' ws://127.0.0.1:3000 ws://127.0.0.1:4000",
           },
         ],
       },

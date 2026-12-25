@@ -1,7 +1,8 @@
 # Current limitations
 
-- Docker and Docker Compose were absent. Lite, Redis TTL and Mailpit delivery have not been exercised. Linux startup is also untested. Windows x64 uses a private PostgreSQL process, database sessions and file-based mail. The binary distribution package carries a beta tag.
-- Use the numeric loopback URL in README.md. The local origin check rejects other hosts. Local email files contain temporary links. Keep them and the generated .env and database out of shared sync and backups. The original workspace path is under OneDrive.
-- Configuring a project or an environment does not launch a workload. The live demo is limited to current API and database measurements. It uses periodic requests. No deployments or incident history are simulated.
-- Member administration, advanced session controls, policy hardening, real-time events and full accessibility checks remain open. See SECURITY.md and TASKS.md.
-- The test runner expects ports 3000 and 4000 to be available and Chrome on Windows. Stop the development launcher before running integration or browser checks.
+- This checkpoint runs on Windows x64 using Linux containers through Docker Desktop and WSL 2. The Linux host setup scripts have not been exercised. The optional native Windows PostgreSQL distribution package carries a beta tag.
+- Lite is the default and uses a different database from the Windows fallback. The transfer was a single snapshot. Log in again after verifying your address. Password and verification links expire. Use /resend-verification for a fresh link. Captured development and test emails are visible in Mailpit to anyone with local access.
+- Use 127.0.0.1 as documented. Secrets, local mail and native database files are Git-ignored. OneDrive may still sync them. Use development data only. Do not expose this stack publicly.
+- The project screen records configuration only. CampusFlow, deployment orchestration, telemetry history and automated incident recovery are future phases. Socket events invalidate local queries and clients fetch current state after reconnect. There is no replayable infrastructure event stream yet.
+- Setup drafts and theme use this browser's local storage. The automated accessibility pass covers six public pages. Full manual assistive technology testing, MFA and production policy hardening remain outstanding.
+- The API integration runner uses port 4100. Browser checks require ports 3000 and 4000 free, a built frontend and Chrome on Windows. Run the Redis outage drill only when interruption of the local Lite session store is acceptable.

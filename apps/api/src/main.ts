@@ -15,6 +15,7 @@ import helmet from "helmet";
 import { Store, env } from "./store.js";
 import { Auth, limit } from "./auth.js";
 import { Workspaces } from "./workspaces.js";
+import { live } from "./live.js";
 @Controller()
 class Health {
   constructor(private db: Store) {}
@@ -45,6 +46,7 @@ class AppModule {}
 async function main() {
   const api = await NestFactory.create(AppModule);
   api.use(helmet());
+  const notify = live(api.getHttpServer(), api.get(Store));
   api.use((req: Request, res: Response, next: NextFunction) => {
     const id = randomUUID();
     res.set({ "Cache-Control": "no-store", "X-Request-Id": id });
@@ -70,6 +72,12 @@ async function main() {
           .json({ message: "Request origin or headers rejected." });
       try {
         limit("writes", 90);
+        res.once("finish", () => {
+          const org =
+            res.locals.org ||
+            req.path.match(/^\/api\/v1\/orgs\/([0-9a-f-]{36})\//)?.[1];
+          if (org && res.statusCode < 300) void notify(org);
+        });
       } catch {
         return res.status(429).json({ message: "Retry in one minute." });
       }
@@ -107,6 +115,9 @@ async function main() {
       res.status(status).json({ message });
     },
   });
-  await api.listen(4000, "127.0.0.1");
+  await api.listen(
+    process.env.PULSEOPS_TEST_PORT === "4100" ? 4100 : 4000,
+    "127.0.0.1",
+  );
 }
 void main();

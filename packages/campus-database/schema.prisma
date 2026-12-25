@@ -1,0 +1,131 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../../services/campus-api/src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  ACCEPTED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+model Account {
+  id                 String    @id @default(uuid()) @db.Uuid
+  email              String    @unique
+  password           String
+  verified           Boolean   @default(false)
+  verificationHash   String?   @unique
+  verificationExpiry DateTime? @db.Timestamptz(3)
+  staffOf            String?   @db.Uuid
+  canteen            Canteen?  @relation(fields: [staffOf], references: [id], onDelete: Restrict)
+  orders             Order[]
+  sessions           Session[]
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+model Session {
+  hash      String   @id
+  accountId String   @db.Uuid
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  lastSeen  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([accountId])
+}
+
+model Canteen {
+  id       String          @id @default(uuid()) @db.Uuid
+  name     String          @unique
+  location String
+  staff    Account[]
+  items    MenuItem[]
+  orders   Order[]
+  tickets  TicketCounter[]
+}
+
+model MenuItem {
+  id          String      @id @default(uuid()) @db.Uuid
+  canteenId   String      @db.Uuid
+  canteen     Canteen     @relation(fields: [canteenId], references: [id], onDelete: Restrict)
+  name        String
+  description String
+  category    String
+  art         String
+  price       Int
+  available   Boolean     @default(true)
+  lines       OrderItem[]
+
+  @@unique([canteenId, name])
+}
+
+model TicketCounter {
+  canteenId String  @db.Uuid
+  canteen   Canteen @relation(fields: [canteenId], references: [id], onDelete: Restrict)
+  day       String
+  value     Int
+
+  @@id([canteenId, day])
+}
+
+model Order {
+  id        String       @id @default(uuid()) @db.Uuid
+  accountId String       @db.Uuid
+  student   Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  canteenId String       @db.Uuid
+  canteen   Canteen      @relation(fields: [canteenId], references: [id], onDelete: Restrict)
+  requestId String       @db.Uuid
+  cart      String
+  day       String
+  ticket    Int
+  status    OrderStatus  @default(PENDING)
+  total     Int
+  items     OrderItem[]
+  history   OrderEvent[]
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@unique([accountId, requestId])
+  @@unique([canteenId, day, ticket])
+  @@index([canteenId, status, createdAt])
+  @@index([accountId, createdAt])
+}
+
+model OrderItem {
+  orderId  String   @db.Uuid
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  itemId   String   @db.Uuid
+  item     MenuItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  name     String
+  price    Int
+  quantity Int
+
+  @@id([orderId, itemId])
+}
+
+model OrderEvent {
+  id        String      @id @default(uuid()) @db.Uuid
+  orderId   String      @db.Uuid
+  order     Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actorId   String      @db.Uuid
+  status    OrderStatus
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([orderId, status])
+}
+
+model FailedCheckout {
+  id        String   @id @default(uuid()) @db.Uuid
+  canteenId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([canteenId, createdAt])
+}

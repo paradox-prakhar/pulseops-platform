@@ -1,13 +1,13 @@
 # Current checkpoint
 
-The first Windows control-plane journey runs locally. Phase 1 passed. Phase 2 is verified with Windows PostgreSQL and remains open for Docker Lite. Independently tested work from phases 3–6 covers identity through project configuration.
+The Windows Docker Lite build has passed the local implementation-plan gates for phases 2–6. The platform manages project configuration. It does not yet deploy workloads.
 
-- Created the root pnpm and Turbo configs, setup and diagnostic scripts, Next.js app under apps/web, NestJS API under apps/api, Prisma schema and migrations under packages/database, Compose Lite config, tests and documentation.
-- Reused Node 24.16.0, pnpm 12.18.0, Git 2.54.0, Python 3.14.5, uv 0.11.19 and Chrome. Installed workspace packages only. The lockfile pins Next 16.5.3, React 19.3.1, Nest 12.7.6, Prisma 7.10.1, TypeScript 5.9.3, Turbo 2.11.17, Jest 30.5.2 and Playwright 1.66.1. The optional Windows distribution @embedded-postgres/windows-x64 18.7.0-beta.19 supplies PostgreSQL 18.7.
-- Migrated pulseops_control through 0001_control and 0002_utc. Both remained applied after restart. No default users were seeded.
-- Passed builds, lint, type checks, five Jest cases, the isolated PostgreSQL API workflow and two Chrome scenarios. See TEST_REPORT.md.
-- Docker is missing. No Linux distribution is installed in WSL. There was no system-wide installation, cloud provisioning or remote publication.
+- Installed Docker Desktop 4.103.0 for this account with WSL 2. Docker CLI and engine 29.10.2 and Compose 5.8.1 run PostgreSQL, Redis and Mailpit. pnpm dev now selects Lite. pnpm dev:windows keeps the original independent native database and file mail available.
+- Migrated pulseops_control through 0001_control and 0002_utc in Docker. The one-time read-only import copied one unverified account, no existing organizations or projects, and no sessions or tokens. Verified equality before and after a container restart. The original database remains separate. Never repeat the import against an occupied target.
+- Added scripts/import-windows.mjs, scripts/test-mail.mjs, scripts/test-recovery.mjs, API and browser live modules, team.tsx and draft.tsx. Updated identity, membership and environment logic, shared startup scripts, UI, integration tests, accessibility coverage and documentation.
+- Installed Socket.IO 4.8.4 and axe-core Playwright 4.14.1 in the workspace. Retained Node 24.16.0, pnpm 12.18.0, Next 16.5.3, React 19.3.1, Nest 12.7.6, Prisma 7.10.1, TypeScript 5.9.3, Turbo 2.11.17, Jest 30.5.2 and Playwright 1.66.1.
+- Passed production builds, lint, type checks, five policy cases, Docker integration, three browser scenarios and the Redis interruption drill. See TEST_REPORT.md and KNOWN_ISSUES.md.
 
 ## Next task
 
-Validate Compose Lite on a Docker host and extend the integration fixture to check Redis TTL and invalidation plus Mailpit delivery. Keep the Windows fixture as a regression test. See TASKS.md for subsequent work. Deployment, CampusFlow and automated incident recovery are still future phases.
+Phase 7 begins with a separate CampusFlow database and credentials, its order and daily ticket constraints, and concurrent checkout tests. Keep the working Lite control plane isolated from the workload. No cloud credentials or publication are required.

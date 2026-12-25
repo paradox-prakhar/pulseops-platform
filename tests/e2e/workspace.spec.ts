@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readMessage } from "../../scripts/test-mail.mjs";
 
 test("landing, diagnostics and responsive widths", async ({ page }) => {
   const errors: string[] = [];
@@ -29,13 +29,8 @@ test("verify, sign in, create organization, persist project and sign out", async
 }) => {
   const email = randomUUID() + "@example.test",
     password = randomUUID();
-  function mail(action: string) {
-    const dir = process.env.MAIL_DIR!;
-    const m = readdirSync(dir)
-      .map((f) => readFileSync(resolve(dir, f), "utf8"))
-      .find((s) => s.includes(email) && s.includes(action + "#"));
-    if (!m) throw Error("Local mail missing");
-    return m.split("\n").at(-1)!;
+  async function mail(action: string) {
+    return "/" + action + "#" + (await readMessage(email, action));
   }
   const submit = () => page.locator("form button").first().click();
   const credentials = async () => {
@@ -46,29 +41,48 @@ test("verify, sign in, create organization, persist project and sign out", async
   await page.goto("/register");
   await credentials();
   await expect(page.getByText("Check your inbox")).toBeVisible();
-  await page.goto(mail("verify-email"));
+  await page.goto(await mail("verify-email"));
   await page.getByLabel("Confirm your registration password").fill(password);
   await submit();
   await expect(page.getByText(/all set/)).toBeVisible();
   await credentials();
   await page.getByLabel("Organization name").fill("North Campus");
+  await page.reload();
+  await expect(page.getByLabel("Organization name")).toHaveValue(
+    "North Campus",
+  );
   await submit();
   await page.getByText("New project").click();
   await page.getByLabel("Project name").fill("CampusFlow");
+  await page.reload();
+  await expect(page.getByLabel("Project name")).toHaveValue("CampusFlow");
   await submit();
   await expect(page.locator(".desk").getByText("CampusFlow")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Development")).toBeVisible();
   await page.screenshot({ path: ".local/projects.png" });
+  await expect(page.getByText("Live updates", { exact: true })).toBeVisible();
   await page.keyboard.press("Control+k");
   await page.getByLabel("Search", { exact: true }).fill("Campus");
-  await page.getByRole("dialog").getByText("CampusFlow").click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await page.getByText("Add environment").click();
   await expect(page.getByText(/Environments · .*Staging/)).toBeVisible();
   await page.getByLabel("Project name").fill("CampusFlow API");
   await expect(page.getByLabel("Project name")).toHaveValue("CampusFlow API");
   await submit();
   await expect(page.locator(".desk").getByText("CampusFlow API")).toBeVisible();
+  await page.getByRole("link", { name: "Team", exact: true }).click();
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill(randomUUID() + "@example.test");
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await expect(page.getByText("Invitation revoked.")).toBeVisible();
+  await page.getByRole("link", { name: "Audit log" }).click();
+  await expect(page.getByText("invitation.revoked")).toBeVisible();
+  await page.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(page.getByText("Live updates", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 360, height: 820 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -80,8 +94,38 @@ test("verify, sign in, create organization, persist project and sign out", async
   await page.getByLabel("Email").fill(email);
   await submit();
   await expect(page.getByText("Check your inbox")).toBeVisible();
-  await page.goto(mail("reset-password"));
+  await page.goto(await mail("reset-password"));
   await page.getByLabel("New password").fill(randomUUID());
   await submit();
   await expect(page.getByText(/all set/)).toBeVisible();
+});
+test("WCAG A/AA checks and reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const path of [
+    "/",
+    "/login",
+    "/register",
+    "/resend-verification",
+    "/demo",
+    "/docs",
+  ]) {
+    await page.goto(path);
+    await page.locator("h1").waitFor();
+    if (path === "/" || path === "/demo")
+      await page.getByText("Control API online").waitFor();
+    expect(
+      await page
+        .locator("h1")
+        .evaluate((el) => getComputedStyle(el).animationName),
+    ).toBe("none");
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect
+      .soft(
+        violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+        path,
+      )
+      .toEqual([]);
+  }
 });

@@ -1,6 +1,6 @@
 import { database, stop } from "./postgres.mjs";
 import { run, app } from "./run.mjs";
-const lite = process.argv.includes("lite") || process.platform !== "win32";
+const lite = !process.argv.includes("windows");
 if (lite) run("run", "infra:up");
 await database(lite);
 run("run", "db:migrate");

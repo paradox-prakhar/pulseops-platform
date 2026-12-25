@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { createTransport } from "nodemailer";
 import { createClient } from "redis";
 import { parse } from "cookie";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import type { Prisma, Session } from "./generated/client.js";
 import { PrismaClient } from "./generated/client.js";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { z } from "zod";
@@ -65,9 +66,10 @@ export class Store extends PrismaClient {
             host: "127.0.0.1",
             port: 56379,
             connectTimeout: 2500,
-            reconnectStrategy: false,
+            reconnectStrategy: (retries) => Math.min(2000, 200 * (1 + retries)),
           },
           password: env.REDIS_PASSWORD,
+          disableOfflineQueue: true,
         })
       : null;
   constructor() {
@@ -89,7 +91,7 @@ export class Store extends PrismaClient {
     this.redis?.destroy();
     await this.$disconnect();
   }
-  async authenticate(req: Request) {
+  async authenticate(req: Request, touch = true) {
     const hash = key(req);
     const row = await this.sessionRow(hash);
     if (
@@ -97,9 +99,31 @@ export class Store extends PrismaClient {
       (this.redis && (await this.redis.get("sid:" + hash)) !== row.userId)
     )
       throw new UnauthorizedException("Please sign in again.");
-    await this.sessionTouch(hash);
-    await this.redis?.expire("sid:" + hash, idle);
+    if (touch) {
+      await this.sessionTouch(hash);
+      await this.redis?.expire("sid:" + hash, idle);
+    }
     return row;
+  }
+  async rotate(tx: Prisma.TransactionClient, s: Session, renew = false) {
+    const raw = token();
+    const changed = await tx.session.updateMany({
+      where: { hash: s.hash, userId: s.userId, expiresAt: { gt: new Date() } },
+      data: { hash: digest(raw), createdAt: renew ? new Date() : s.createdAt },
+    });
+    if (!changed.count)
+      throw new UnauthorizedException("Please sign in again.");
+    return raw;
+  }
+  async present(res: Response, s: Session, raw: string) {
+    await this.redis?.del("sid:" + s.hash);
+    await this.redis?.set("sid:" + digest(raw), s.userId, { EX: idle });
+    res.cookie("pulse_session", raw, {
+      httpOnly: true,
+      sameSite: "strict",
+      path: "/",
+      expires: s.expiresAt,
+    });
   }
   private sessionRow(hash: string) {
     return this.session.findFirst({

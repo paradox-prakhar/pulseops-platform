@@ -1,4 +1,36 @@
 @import "tailwindcss";
+.setup {
+  padding: 24px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 6px;
+}
+.setup h3 {
+  margin-top: 12px !important;
+}
+.setup a {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.member select {
+  width: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  margin-left: auto;
+}
+.member strong {
+  flex: 1;
+  min-width: 160px;
+}
+@media (max-width: 680px) {
+  .member select {
+    margin-left: 0;
+  }
+  .member strong {
+    flex: 0 0 100%;
+  }
+}
 :root {
   --bg: #f8f8f5;
   --surface: #fff;

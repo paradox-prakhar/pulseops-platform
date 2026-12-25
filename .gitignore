@@ -12,3 +12,5 @@ test-results/
 playwright-report/
 coverage/
 apps/api/src/generated/
+services/campus-api/src/generated/
+apps/campusflow/out/

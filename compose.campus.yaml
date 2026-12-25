@@ -1,0 +1,27 @@
+name: campusflow
+services:
+  campus-db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: campus_admin
+      POSTGRES_DB: campusflow
+      POSTGRES_PASSWORD: ${CAMPUS_ADMIN_PASSWORD:?Run campus setup}
+    ports: ["127.0.0.1:55434:5432"]
+    volumes: ["campus-data:/var/lib/postgresql"]
+    mem_limit: 320m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","pg_isready","-U","campus_admin","-d","campusflow"]
+      interval: 3s
+      retries: 20
+  campus-mail:
+    image: axllent/mailpit:v1.27
+    ports: ["127.0.0.1:1026:1025","127.0.0.1:8026:8025"]
+    mem_limit: 96m
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","/mailpit","readyz"]
+      interval: 3s
+      retries: 12
+volumes:
+  campus-data:

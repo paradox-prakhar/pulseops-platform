@@ -16,6 +16,7 @@ export default async function Route({
     [
       "login",
       "register",
+      "resend-verification",
       "verify-email",
       "forgot-password",
       "reset-password",

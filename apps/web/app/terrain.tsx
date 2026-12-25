@@ -102,7 +102,8 @@ export function Terrain() {
         <a href="/status">
           <Status result={result} />
         </a>
-        <button onClick={refresh} aria-label="Refresh diagnostics">
+        <button onClick={refresh}>
+          <span className="sr-only">Refresh diagnostics. </span>
           <span>
             {result
               ? "Updated " +

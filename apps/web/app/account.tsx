@@ -5,6 +5,7 @@ import { api, Logo, Theme, ApiError } from "./shared";
 const titles: Record<string, string> = {
   login: "Sign in",
   register: "Create your account",
+  "resend-verification": "Resend verification",
   "forgot-password": "Forgot password?",
   "verify-email": "Verify your email",
   "reset-password": "Reset password",
@@ -63,9 +64,13 @@ export function Account({ page }: { page: string }) {
             <h1>Check your inbox</h1>
             <p>
               If eligible, your email will receive a{" "}
-              {page === "register" ? "verification" : "password reset"} link.
-              Open the latest message in <code>.local/mail</code> on Windows or{" "}
-              <a href="http://127.0.0.1:8025">Mailpit</a> on Docker Lite.
+              {page === "forgot-password" ? "password reset" : "verification"}{" "}
+              link. Open the latest message in{" "}
+              <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">
+                Mailpit
+              </a>{" "}
+              on Docker Lite or <code>.local/mail</code> in the native Windows
+              profile.
             </p>
             <a className="btn black" href="/login">
               Back to sign in
@@ -127,7 +132,10 @@ export function Account({ page }: { page: string }) {
                 </label>
               )}
               {page === "login" && (
-                <a href="/forgot-password">Forgot password?</a>
+                <div className="flex flex-wrap justify-between gap-2">
+                  <a href="/forgot-password">Forgot password?</a>
+                  <a href="/resend-verification">Resend verification</a>
+                </div>
               )}
               {error && <p role="alert">{error}</p>}
               <button className="btn primary" disabled={busy}>

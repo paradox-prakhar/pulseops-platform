@@ -19,16 +19,25 @@ import {
   Menu,
   LayoutDashboard,
 } from "lucide-react";
+import { Team } from "./team";
+import { useLive } from "./live";
+import { Draft } from "./draft";
 import { api, Logo, Status, Theme, useHealth, ApiError } from "./shared";
 type Org = { id: string; name: string; role: string };
 type Project = {
   id: string;
   name: string;
   description: string;
-  environments: { name: string }[];
+  environments: { id: string; name: string }[];
 };
 type Me = { email: string; orgs: Org[] };
-type Event = { id: string; subject: string; action: string; createdAt: string };
+type Event = {
+  actor: string;
+  id: string;
+  subject: string;
+  action: string;
+  createdAt: string;
+};
 type Session = { id: string; current: boolean; lastSeen: string };
 const nav = [
   ["dashboard", "Overview", LayoutDashboard],
@@ -78,6 +87,7 @@ function Board({ page }: { page: string }) {
   }, []);
   const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("me") });
   const org = me.data?.orgs.find((o) => o.id === orgId) || me.data?.orgs[0];
+  const live = useLive(org?.id);
   const admin = org?.role === "OWNER" || org?.role === "ADMIN";
   const canEdit = admin || org?.role === "DEVELOPER";
   const prefix = "orgs/" + org?.id + "/";
@@ -86,11 +96,6 @@ function Board({ page }: { page: string }) {
     enabled: !!org,
     queryFn: () => api<Project[]>(prefix + "projects"),
     refetchInterval: 15000,
-  });
-  const team = useQuery({
-    queryKey: ["team", org?.id],
-    enabled: !!org && page === "team",
-    queryFn: () => api<{ email: string; role: string }[]>(prefix + "team"),
   });
   const audit = useQuery({
     queryKey: ["audit", org?.id],
@@ -102,8 +107,7 @@ function Board({ page }: { page: string }) {
     enabled: page === "settings",
     queryFn: () => api<Session[]>("sessions"),
   });
-  const issue =
-    me.error || projects.error || team.error || audit.error || sessions.error;
+  const issue = me.error || projects.error || audit.error || sessions.error;
   useEffect(() => {
     if (issue instanceof ApiError && issue.status === 401)
       location.replace("/login");
@@ -117,14 +121,15 @@ function Board({ page }: { page: string }) {
     setBusy(true);
     try {
       const data = await api<{ id: string }>(path, body, method);
-      if (go === "invite")
-        setNotice("Invitation sent. The link expires in 24 hours.");
-      else if (go === "refresh") await sessions.refetch();
-      else if (go === "add-environment") {
+      if (path === "orgs" || path === prefix + "projects")
+        localStorage.removeItem("draft:" + me.data?.email + ":" + path);
+      if (go === "refresh") await sessions.refetch();
+      else if (go === "add-environment" || go === "rename") {
         await projects.refetch();
-        setNotice("Environment added.");
-      }
-      else location.assign(go.replace(":id", data.id));
+        setNotice(
+          go === "rename" ? "Environment renamed." : "Environment added.",
+        );
+      } else location.assign(go.replace(":id", data.id));
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -234,7 +239,10 @@ function Board({ page }: { page: string }) {
           >
             <Menu />
           </button>
-          <Status result={result} />
+          <div className="flex flex-wrap items-center gap-4">
+            <Status result={result} />
+            {org && <small>{live ? "Live updates" : "Polling"}</small>}
+          </div>
           <Theme />
         </div>
         <div className="eyebrow">
@@ -258,7 +266,10 @@ function Board({ page }: { page: string }) {
             <button onClick={() => location.reload()}>Retry</button>
           </p>
         ) : onboarding ? (
-          <form onSubmit={form("orgs", "/dashboard?org=:id")}>
+          <Draft
+            storageKey={"draft:" + me.data.email + ":orgs"}
+            onSubmit={form("orgs", "/dashboard?org=:id")}
+          >
             <p>
               Choose a name for the team that will own your projects. You’ll be
               the first owner.
@@ -276,7 +287,7 @@ function Board({ page }: { page: string }) {
             <button className="btn black" disabled={busy}>
               Create organization <ArrowRight />
             </button>
-          </form>
+          </Draft>
         ) : page === "settings" ? (
           <>
             {sessions.data?.map((s) => (
@@ -304,41 +315,20 @@ function Board({ page }: { page: string }) {
               Sign out everywhere
             </button>
           </>
-        ) : page === "team" ? (
-          <>
-            {team.data?.map((m) => (
-              <div key={m.email} className="row">
-                <strong>{m.email}</strong>
-                <code>{m.role}</code>
-              </div>
-            ))}
-            {admin && (
-              <form onSubmit={form(prefix + "invite", "invite")}>
-                <h3>Invite a member</h3>
-                <label>
-                  Email
-                  <input required name="email" type="email" />
-                </label>
-                <label>
-                  Role
-                  <select name="role">
-                    <option>VIEWER</option>
-                    <option>DEVELOPER</option>
-                    {org.role === "OWNER" && <option>ADMIN</option>}
-                  </select>
-                </label>
-                <button className="btn black" disabled={busy}>
-                  Send invitation
-                </button>
-              </form>
-            )}
-          </>
+        ) : page === "team" && org ? (
+          <Team
+            key={prefix}
+            prefix={prefix}
+            email={me.data.email}
+            role={org.role}
+          />
         ) : page === "audit" ? (
           admin ? (
             audit.data?.map((a) => (
               <div key={a.id} className="row">
                 <code>{a.action}</code>
                 <strong>{a.subject}</strong>
+                <span>{a.actor}</span>
                 <span>{new Date(a.createdAt).toLocaleString()}</span>
               </div>
             ))
@@ -356,7 +346,12 @@ function Board({ page }: { page: string }) {
               </p>
             )}
             {canEdit ? (
-              <form
+              <Draft
+                storageKey={
+                  creating
+                    ? "draft:" + me.data.email + ":" + prefix + "projects"
+                    : undefined
+                }
                 onSubmit={form(
                   prefix + "projects" + (current ? "/" + current.id : ""),
                   "/projects",
@@ -421,7 +416,7 @@ function Board({ page }: { page: string }) {
                     Delete project
                   </button>
                 )}
-              </form>
+              </Draft>
             ) : (
               <p>{current?.description || "Read-only access"}</p>
             )}
@@ -445,12 +440,65 @@ function Board({ page }: { page: string }) {
                 </button>
               </form>
             )}
+            {current && canEdit && available.length > 0 && (
+              <details className="mt-8">
+                <summary className="cursor-pointer">
+                  Rename an environment
+                </summary>
+                {current.environments.map((env) => (
+                  <form
+                    key={env.id}
+                    onSubmit={form(
+                      prefix +
+                        "projects/" +
+                        current.id +
+                        "/environments/" +
+                        env.id,
+                      "rename",
+                      "PATCH",
+                    )}
+                  >
+                    <label>
+                      Rename {env.name} to
+                      <select name="name">
+                        {available.map((n) => (
+                          <option key={n}>{n}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button className="btn small" disabled={busy}>
+                      Rename {env.name}
+                    </button>
+                  </form>
+                ))}
+              </details>
+            )}
           </>
         ) : page.startsWith("projects/") ? (
           <p>Project unavailable in this organization.</p>
         ) : (
           <>
-            {page === "dashboard" && <h3>Projects ({list.length})</h3>}
+            {page === "dashboard" && (
+              <>
+                <div className="setup">
+                  <small>Workspace setup · {list.length ? 3 : 2} of 3</small>
+                  <h3>
+                    {list.length
+                      ? "Workspace configured"
+                      : "Set up your first project"}
+                  </h3>
+                  <p>
+                    {list.length
+                      ? "Review environments or invite a teammate."
+                      : "Your email and organization are ready. Choose an environment to finish setup."}
+                  </p>
+                  <a href={list.length ? "/team" : "/projects/new"}>
+                    {list.length ? "View team" : "Continue setup"} →
+                  </a>
+                </div>
+                <h3>Projects ({list.length})</h3>
+              </>
+            )}
             {list.length ? (
               list.map((p) => (
                 <a className="row" href={"/projects/" + p.id} key={p.id}>
@@ -470,7 +518,26 @@ function Board({ page }: { page: string }) {
           </>
         )}
       </section>
-      <dialog ref={dialog} aria-label="Search workspace">
+      <dialog
+        onKeyDown={(event) => {
+          if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+          const items = Array.from(event.currentTarget.querySelectorAll("a"));
+          if (!items.length) return;
+          const i = items.findIndex((a) => a === document.activeElement);
+          event.preventDefault();
+          if (event.key === "Enter") items[Math.max(0, i)].click();
+          else
+            items[
+              event.key === "ArrowDown"
+                ? (i + 1) % items.length
+                : i <= 0
+                  ? items.length - 1
+                  : i - 1
+            ].focus();
+        }}
+        ref={dialog}
+        aria-label="Search workspace"
+      >
         <div className="bar">
           <input
             placeholder="Find a page or project"

@@ -1,5 +1,18 @@
 import { spawnSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { existsSync } from "node:fs";
+import { join, delimiter } from "node:path";
+if (process.platform === "win32" && process.env.LOCALAPPDATA) {
+  const bin = join(
+    process.env.LOCALAPPDATA,
+    "Programs",
+    "DockerDesktop",
+    "resources",
+    "bin",
+  );
+  if (existsSync(join(bin, "docker.exe")))
+    process.env.PATH = bin + delimiter + process.env.PATH;
+}
 process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 process.env.NEXT_TELEMETRY_DISABLED = "1";
 process.env.TURBO_TELEMETRY_DISABLED = "1";

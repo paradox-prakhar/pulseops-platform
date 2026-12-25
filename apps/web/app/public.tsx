@@ -200,8 +200,8 @@ export function Docs() {
         <h2>Create a workspace</h2>
         <p>
           <a href="/register">Register</a> with a development email and a unique
-          password. On Windows, open the latest message addressed to you under{" "}
-          <code>pulseops/.local/mail</code>. With Docker Lite, open{" "}
+          password. On native Windows, open the latest message addressed to you
+          under <code>pulseops/.local/mail</code>. With Docker Lite, open{" "}
           <a href="http://127.0.0.1:8025">Mailpit</a>. Follow the link within an
           hour, confirm the same password and sign in.
         </p>

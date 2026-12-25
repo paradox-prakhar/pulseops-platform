@@ -2,6 +2,11 @@
 **/node_modules
 **/.next
 **/dist
+**/out
+**/generated
+**/.turbo
+**/.env*
+**/*.tsbuildinfo
 .env*
 .local
 test-results
