@@ -1,0 +1,123 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../../apps/api/src/generated"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum Purpose {
+  VERIFY
+  RESET
+}
+
+model User {
+  id          String       @id @default(uuid()) @db.Uuid
+  email       String       @unique
+  password    String
+  verified    Boolean      @default(false)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  codes       Code[]
+  sessions    Session[]
+  memberships Membership[]
+}
+
+model Code {
+  hash      String   @id
+  purpose   Purpose
+  expiresAt DateTime @db.Timestamptz(3)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, purpose])
+}
+
+model Session {
+  hash      String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  lastSeen  DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Organization {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  members   Membership[]
+  invites   Invitation[]
+  projects  Project[]
+  audit     AuditEvent[]
+}
+
+model Membership {
+  orgId  String       @db.Uuid
+  userId String       @db.Uuid
+  role   Role
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  user   User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([orgId, userId])
+  @@index([userId])
+}
+
+model Invitation {
+  hash      String       @id
+  orgId     String       @db.Uuid
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  email     String
+  role      Role
+  expiresAt DateTime     @db.Timestamptz(3)
+
+  @@unique([orgId, email])
+}
+
+model Project {
+  id           String        @id @default(uuid()) @db.Uuid
+  orgId        String        @db.Uuid
+  org          Organization  @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  name         String
+  description  String
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  environments Environment[]
+
+  @@unique([orgId, name])
+  @@unique([orgId, id])
+}
+
+model Environment {
+  id        String  @id @default(uuid()) @db.Uuid
+  orgId     String  @db.Uuid
+  projectId String  @db.Uuid
+  name      String
+  project   Project @relation(fields: [orgId, projectId], references: [orgId, id], onDelete: Cascade)
+
+  @@unique([orgId, projectId, name])
+}
+
+model AuditEvent {
+  id        String       @id @default(uuid()) @db.Uuid
+  orgId     String       @db.Uuid
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  actorId   String       @db.Uuid
+  action    String
+  subject   String
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([orgId, createdAt])
+}

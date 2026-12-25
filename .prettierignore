@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+PROJECT_REQUIREMENTS.md
+**/generated/
+**/dist/
+**/.next/
+**/.turbo/
+.local/
+test-results/
+**/next-env.d.ts
