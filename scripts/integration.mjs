@@ -170,6 +170,7 @@ try {
       "Development",
     );
     await b.request(projects, null, "GET", 403);
+    await b.request(projects + "/" + p.id + "/deployments", null, "GET", 403);
     const other = await b.request("orgs", { name: "Other" });
     await b.request(
       "orgs/" + other.id + "/projects/" + p.id,
@@ -187,6 +188,16 @@ try {
     assert.equal((await b.request(projects)).length, 1);
     await b.request(projects, { ...data, environment: "Staging" }, "POST", 403);
     await b.request(path + "/audit", null, "GET", 403);
+    const deploymentWrites = process.argv.includes("--deploy")
+      ? await (
+          await import("./test-deploy.mjs")
+        ).testDeploy(
+          a,
+          b,
+          projects + "/" + p.id,
+          (await a.request(projects))[0].environments[0].id,
+        )
+      : 0;
     await a.request(projects + "/" + p.id + "/environments", {
       name: "Staging",
     });
@@ -210,7 +221,10 @@ try {
     );
     await a.request(projects + "/" + p.id, {}, "DELETE");
     assert.equal((await a.request(projects)).length, 0);
-    assert.equal((await a.request(path + "/audit")).length, 7);
+    assert.equal(
+      (await a.request(path + "/audit")).length,
+      7 + deploymentWrites,
+    );
     for (const role of ["ADMIN", "DEVELOPER"]) {
       const c = account();
       await c.start();

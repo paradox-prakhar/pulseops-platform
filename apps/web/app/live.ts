@@ -7,11 +7,16 @@ export function useLive(orgId?: string) {
   const [connected, set] = useState(false);
   useEffect(() => {
     if (!orgId) return;
-    const socket = io("http://127.0.0.1:4000", {
-      auth: { orgId },
-      transports: ["websocket"],
-      reconnectionDelayMax: 8000,
-    });
+    const socket = io(
+      location.port === "3300"
+        ? "http://127.0.0.1:4300"
+        : "http://127.0.0.1:4000",
+      {
+        auth: { orgId },
+        transports: ["websocket"],
+        reconnectionDelayMax: 8000,
+      },
+    );
     const refresh = () => void cache.invalidateQueries();
     socket.on("connect", () => {
       set(true);

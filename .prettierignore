@@ -8,3 +8,6 @@ PROJECT_REQUIREMENTS.md
 .local/
 test-results/
 **/next-env.d.ts
+infra/helm/**/templates/
+infra/helm/**/values.yaml
+infra/kind/agent.yaml

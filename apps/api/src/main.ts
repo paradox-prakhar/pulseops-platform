@@ -117,7 +117,7 @@ async function main() {
   });
   await api.listen(
     process.env.PULSEOPS_TEST_PORT === "4100" ? 4100 : 4000,
-    "127.0.0.1",
+    env.PROFILE === "standard" ? "0.0.0.0" : "127.0.0.1",
   );
 }
 void main();

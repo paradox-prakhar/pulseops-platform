@@ -1,0 +1,37 @@
+name: Verify PulseOps
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24.16.0
+      - run: npm install --global pnpm@12.18.0
+      - name: Scan source and dependency lock before generating local secrets
+        run: |
+          docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.69.3 fs --scanners secret,vuln --severity HIGH,CRITICAL --exit-code 1 /src
+      - run: pnpm run setup
+      - run: pnpm exec prettier --check scripts/*.mjs services/cluster-agent infra/gitops .github/workflows
+      - run: pnpm run verify
+      - name: Validate infrastructure and isolated flows
+        run: |
+          node scripts/standard.mjs setup
+          docker compose --env-file .env --env-file .local/worker.env -f compose.yaml -f compose.standard.yaml --profile standard config --quiet
+          docker compose --env-file .env --env-file .local/worker.env -f compose.yaml -f compose.standard.yaml --profile standard up -d --wait postgres redis mailpit rabbitmq
+          node scripts/test-chart.mjs
+          helm lint infra/helm/campus-data --namespace campusflow-dev
+          pnpm test:deploy
+          pnpm test:campus

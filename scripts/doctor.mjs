@@ -1,6 +1,6 @@
 import os from "node:os";
 import "./run.mjs";
-import { statfsSync } from "node:fs";
+import { statfsSync, existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { spawnSync } from "node:child_process";
 const win = process.platform === "win32";
@@ -41,10 +41,15 @@ for (const name of [
       ? "version --client"
       : name === "docker compose"
         ? "version"
-      : name === "helm"
-        ? "version --short"
-        : "--version")
+        : name === "helm"
+          ? "version --short"
+          : "--version")
   ).split(" ");
+  const executable = args.shift();
+  const localBinary =
+    win &&
+    ["kind", "helm"].includes(name) &&
+    existsSync(".local/" + name + ".exe");
   const result =
     win && name === "pnpm"
       ? spawnSync("pnpm --version", {
@@ -53,7 +58,7 @@ for (const name of [
           shell: true,
           windowsHide: true,
         })
-      : spawnSync(args.shift(), args, {
+      : spawnSync(localBinary ? ".local/" + name + ".exe" : executable, args, {
           encoding: "utf8",
           timeout: 7000,
           windowsHide: true,
@@ -65,7 +70,10 @@ for (const name of [
       : "missing or unavailable",
   );
 }
-for (const port of [3000, 4000, 55432, 55433, 56379, 1025, 8025, 5672]) {
+for (const port of [
+  3000, 4000, 3200, 3300, 4300, 55432, 55433, 55434, 56379, 1025, 8025, 1026,
+  8026, 55672, 3210, 8036, 3310,
+]) {
   await new Promise((resolve) => {
     const s = createServer();
     s.once("error", (e) => {
@@ -81,6 +89,6 @@ for (const port of [3000, 4000, 55432, 55433, 56379, 1025, 8025, 5672]) {
 console.log(
   os.freemem() < 8 * 2 ** 30
     ? "Recommended: Lite."
-    : "Recommended: Standard when available.",
+    : "Standard is available with pnpm standard:up.",
   "Use pnpm dev with Docker Compose or pnpm dev:windows for the separate native database.",
 );

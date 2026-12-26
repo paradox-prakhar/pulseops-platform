@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
 } from "lucide-react";
 import { Team } from "./team";
+import { Delivery } from "./delivery";
 import { useLive } from "./live";
 import { Draft } from "./draft";
 import { api, Logo, Status, Theme, useHealth, ApiError } from "./shared";
@@ -472,6 +473,15 @@ function Board({ page }: { page: string }) {
                   </form>
                 ))}
               </details>
+            )}
+            {current && (
+              <Delivery
+                key={current.id}
+                path={prefix + "projects/" + current.id + "/deployments"}
+                envs={current.environments}
+                edit={canEdit}
+                standard={result?.profile === "standard"}
+              />
             )}
           </>
         ) : page.startsWith("projects/") ? (

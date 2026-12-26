@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: Service
+metadata: { name: campus-git, namespace: argocd }
+spec:
+  selector: { app: campus-git }
+  ports: [{ name: git, port: 9418 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: git-readers, namespace: argocd }
+spec:
+  podSelector:
+    matchLabels: { app: campus-git }
+  policyTypes: [Ingress, Egress]
+  egress: []
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: { app.kubernetes.io/name: argocd-repo-server }
+      ports: [{ port: 9418, protocol: TCP }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: campus-git, namespace: argocd }
+spec:
+  selector:
+    matchLabels: { app: campus-git }
+  template:
+    metadata:
+      labels: { app: campus-git }
+      annotations:
+        pulseops.local/bundle: BUNDLE_HASH
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: import
+          image: quay.io/argoproj/argocd:v3.6.7
+          imagePullPolicy: Never
+          command:
+            [
+              git,
+              clone,
+              --bare,
+              -b,
+              main,
+              /source/release.bundle,
+              /repo/release.git,
+            ]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: repo, mountPath: /repo }
+            - { name: bundle, mountPath: /source, readOnly: true }
+      containers:
+        - name: git
+          image: quay.io/argoproj/argocd:v3.6.7
+          imagePullPolicy: Never
+          command:
+            [
+              git,
+              daemon,
+              --reuseaddr,
+              --base-path=/repo,
+              --export-all,
+              --disable=receive-pack,
+              --forbid-override=receive-pack,
+              --strict-paths,
+              /repo/release.git,
+            ]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { cpu: 150m, memory: 96Mi }
+          readinessProbe:
+            tcpSocket: { port: 9418 }
+            periodSeconds: 4
+          volumeMounts:
+            - { name: repo, mountPath: /repo, readOnly: true }
+      volumes:
+        - name: repo
+          emptyDir: {}
+        - name: bundle
+          configMap: { name: campus-git-source }

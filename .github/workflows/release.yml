@@ -1,0 +1,29 @@
+name: Build CampusFlow release candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build isolated OCI artifact with provenance and SBOM
+        run: |
+          docker buildx create --driver docker-container --use
+          docker buildx build --target campus --platform linux/amd64 --sbom=true --provenance=true --output type=oci,dest=/tmp/campus.tar --metadata-file /tmp/metadata.json .
+          sha256sum /tmp/campus.tar > /tmp/campus.sha256
+      - name: Scan artifact
+        run: docker run --rm -v /tmp/campus.tar:/campus.tar:ro aquasec/trivy:0.69.3 image --input /campus.tar --severity HIGH,CRITICAL --exit-code 1
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: campusflow-${{ github.sha }}
+          path: |
+            /tmp/campus.tar
+            /tmp/campus.sha256
+            /tmp/metadata.json
+          retention-days: 7

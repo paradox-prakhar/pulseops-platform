@@ -14,3 +14,4 @@ coverage/
 apps/api/src/generated/
 services/campus-api/src/generated/
 apps/campusflow/out/
+apps/campusflow/next-env.d.ts

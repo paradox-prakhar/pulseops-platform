@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: campus-proxy, namespace: pulseops-ingress}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: campus-proxy, namespace: pulseops-ingress}
+rules:
+  - apiGroups: [""]
+    resources: [services, secrets, endpoints]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [get, list, watch]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: campus-proxy, namespace: pulseops-ingress}
+roleRef: {kind: Role, name: campus-proxy, apiGroup: rbac.authorization.k8s.io}
+subjects:
+  - {kind: ServiceAccount, name: campus-proxy, namespace: pulseops-ingress}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: campus-proxy, namespace: pulseops-ingress}
+spec:
+  selector:
+    matchLabels: {app: campus-proxy}
+  template:
+    metadata:
+      labels: {app: campus-proxy}
+    spec:
+      serviceAccountName: campus-proxy
+      containers:
+        - name: ingress
+          image: traefik:v3.6
+          imagePullPolicy: Never
+          args:
+            - --entrypoints.web.address=:8080
+            - --providers.kubernetesingress=true
+            - --providers.kubernetesingress.namespaces=pulseops-ingress
+            - --providers.kubernetesingress.ingressclass=campus
+            - --providers.kubernetesingress.disableclusterscoperesources=true
+            - --providers.kubernetesingress.allowexternalnameservices=true
+            - --ping=true
+            - --ping.entrypoint=web
+          readinessProbe:
+            httpGet: {path: /ping, port: 8080}
+          securityContext:
+            runAsUser: 65532
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 25m, memory: 48Mi}
+            limits: {cpu: 300m, memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: campus-proxy, namespace: pulseops-ingress}
+spec:
+  type: NodePort
+  selector: {app: campus-proxy}
+  ports: [{name: web, port: 8080, targetPort: 8080, nodePort: 30210}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: campus-upstream, namespace: pulseops-ingress}
+spec:
+  type: ExternalName
+  externalName: campusflow.campusflow-dev.svc.cluster.local
+  ports: [{name: http, port: 3210}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: campusflow
+  namespace: pulseops-ingress
+  annotations:
+    kubernetes.io/ingress.class: campus
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: campus-upstream
+                port: {number: 3210}

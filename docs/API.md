@@ -1,5 +1,9 @@
 # Local API
 
+Standard uses `http://127.0.0.1:3300/api/v1`. Under `/orgs/:org/projects/:project/deployments`, GET returns up to 50 requests with ordered history. POST takes UUIDs `request` and `environment` plus optional `previous` for a failed request. Retry an uncertain submission with the same request key. POST to `/:job/cancel` with an empty JSON object to cancel. Editors can queue, retry and cancel. All members can read. The local worker validates the template and target and stops at AWAITING_APPROVAL.
+
+CampusFlow uses `http://127.0.0.1:3200/api`. Mutations require the matching origin, JSON and `X-Campus: 1`. GET canteens is public. POST register, verify, login and logout manage separate accounts. GET me identifies the session. POST orders accepts requestId, canteenId and items with id, quantity and expectedPrice in paise. GET orders is scoped to the student or staff counter. PATCH orders/:id takes status. Staff use POST menu, PATCH menu/:id and GET stats. See [CampusFlow](CAMPUSFLOW.md).
+
 Use `http://127.0.0.1:3000/api/v1`. Browser mutations require the matching Origin, `X-PulseOps: 1` and JSON, including an empty object for deletes. Clients retain the HttpOnly cookie. Errors include a message. The response header X-Request-Id links requests to structured logs.
 
 | Method        | Path                                 | Data or result                                               |

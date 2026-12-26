@@ -17,10 +17,10 @@ import { z } from "zod";
 
 export const env = z
   .object({
-    WEB_ORIGIN: z.literal("http://127.0.0.1:3000"),
+    WEB_ORIGIN: z.enum(["http://127.0.0.1:3000", "http://127.0.0.1:3300"]),
     DATABASE_URL: z.url(),
     SESSION_SECRET: z.string().min(48),
-    PROFILE: z.enum(["lite", "windows"]),
+    PROFILE: z.enum(["lite", "windows", "standard"]),
     MAIL_DIR: z.string().min(1),
     REDIS_PASSWORD: z.string().min(32),
   })
@@ -60,11 +60,11 @@ export async function matches(password: string, stored?: string) {
 @Injectable()
 export class Store extends PrismaClient {
   redis =
-    env.PROFILE === "lite"
+    env.PROFILE !== "windows"
       ? createClient({
           socket: {
-            host: "127.0.0.1",
-            port: 56379,
+            host: env.PROFILE === "standard" ? "redis" : "127.0.0.1",
+            port: env.PROFILE === "standard" ? 6379 : 56379,
             connectTimeout: 2500,
             reconnectStrategy: (retries) => Math.min(2000, 200 * (1 + retries)),
           },
@@ -160,9 +160,9 @@ export class Store extends PrismaClient {
     }[action];
     const text = subject + "\n\n" + env.WEB_ORIGIN + "/" + action + "#" + code;
     try {
-      if (env.PROFILE === "lite")
+      if (env.PROFILE !== "windows")
         await createTransport({
-          host: "127.0.0.1",
+          host: env.PROFILE === "standard" ? "mailpit" : "127.0.0.1",
           port: 1025,
           connectionTimeout: 3000,
         }).sendMail({

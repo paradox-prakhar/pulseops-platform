@@ -1,0 +1,101 @@
+x-service: &app
+  profiles: [standard]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  read_only: true
+  tmpfs: ["/tmp:size=32m"]
+  mem_limit: 320m
+  restart: unless-stopped
+x-control: &url postgresql://pulseops:${POSTGRES_PASSWORD:?Run setup}@postgres:5432/pulseops_control
+services:
+  control-migrate:
+    <<: *app
+    restart: "no"
+    image: pulseops-migrate:local
+    build: { context: ., target: control-migrate }
+    environment:
+      DATABASE_URL: *url
+      WORKER_PASSWORD: ${WORKER_PASSWORD:?Run standard setup}
+    depends_on:
+      postgres: { condition: service_healthy }
+  control-api:
+    <<: *app
+    image: pulseops-api:local
+    build: { context: ., target: control-api }
+    environment:
+      DATABASE_URL: *url
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run setup}
+      SESSION_SECRET: ${SESSION_SECRET:?Run setup}
+      MAIL_DIR: /tmp
+      PROFILE: standard
+      WEB_ORIGIN: http://127.0.0.1:3300
+    ports: ["127.0.0.1:4300:4000"]
+    depends_on:
+      control-migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/health/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 10s
+      retries: 10
+  control-web:
+    <<: *app
+    image: pulseops-web:local
+    build: { context: ., target: control-web }
+    ports: ["127.0.0.1:3300:3000"]
+    depends_on:
+      control-api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 12s
+      retries: 10
+  rabbitmq:
+    profiles: [standard]
+    image: rabbitmq:4-alpine
+    hostname: pulseops-broker
+    restart: unless-stopped
+    mem_limit: 384m
+    environment:
+      RABBITMQ_DEFAULT_USER: deploy
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Run setup}
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    ports: ["127.0.0.1:55672:5672"]
+    volumes: ["broker:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      retries: 12
+  worker:
+    <<: *app
+    image: pulseops-worker:local
+    build: { context: ., target: worker }
+    environment:
+      DATABASE_URL: postgresql://deploy_worker:${WORKER_PASSWORD:?Run standard setup}@postgres:5432/pulseops_control
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Run setup}
+    depends_on:
+      control-migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "process.exit(Date.now()-require('fs').statSync('/tmp/heartbeat').mtimeMs<30000?0:1)",
+        ]
+      interval: 12s
+      retries: 8
+volumes:
+  broker:

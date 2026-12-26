@@ -1,0 +1,153 @@
+{{- if ne .Release.Namespace "campusflow-dev" }}{{ fail "Development dependencies only" }}{{ end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-db
+spec:
+  selector: {app: campus-db}
+  ports: [{port: 5432}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: campus-db
+spec:
+  serviceName: campus-db
+  replicas: 1
+  selector:
+    matchLabels: {app: campus-db}
+  template:
+    metadata:
+      labels: {app: campus-db}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: postgres
+          image: postgres:18.7-alpine
+          imagePullPolicy: Never
+          securityContext:
+            runAsUser: 70
+            runAsGroup: 70
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: POSTGRES_USER, value: campus_admin}
+            - {name: POSTGRES_DB, value: campusflow}
+            - {name: PGDATA, value: /var/lib/postgresql/18/data}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: campus-bootstrap, key: CAMPUS_ADMIN_PASSWORD}
+          volumeMounts:
+            - {name: storage, mountPath: /var/lib/postgresql}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 320Mi}
+          readinessProbe:
+            exec: {command: [pg_isready, -h, 127.0.0.1, -U, campus_admin, -d, campusflow]}
+            periodSeconds: 4
+            timeoutSeconds: 3
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-mail
+spec:
+  selector: {app: campus-mail}
+  ports: [{name: smtp, port: 1025}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: campus-inbox
+spec:
+  type: NodePort
+  selector: {app: campus-mail}
+  ports: [{name: inbox, port: 8025, nodePort: 30036}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: campus-mail
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: campus-mail}
+  template:
+    metadata:
+      labels: {app: campus-mail}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mail
+          image: axllent/mailpit:v1.27
+          imagePullPolicy: Never
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {memory: 32Mi, cpu: 20m}
+            limits: {memory: 96Mi, cpu: 150m}
+          readinessProbe:
+            httpGet: {path: /readyz, port: 8025}
+            periodSeconds: 5
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: database-clients
+spec:
+  podSelector:
+    matchLabels: {app: campus-db}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - {key: app, operator: In, values: [campusflow, campus-migrate]}
+      ports: [{port: 5432, protocol: TCP}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: campus-migrate-{{ .Release.Revision }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 150
+  template:
+    metadata:
+      labels: {app: campus-migrate}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: campusflow-migrate:local
+          imagePullPolicy: Never
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          envFrom:
+            - secretRef: {name: campus-bootstrap}
+          env:
+            - {name: CAMPUS_DB_HOST, value: "campus-db:5432"}
+          resources:
+            requests: {memory: 128Mi, cpu: 100m}
+            limits: {memory: 420Mi, cpu: 500m}

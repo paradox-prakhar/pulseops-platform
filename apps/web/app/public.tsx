@@ -16,7 +16,7 @@ const modules = [
     name: "CampusFlow",
     type: "Managed application",
     text: "A campus ordering and pickup queue for students and canteen staff.",
-    detail: "Planned workload • Separate database",
+    detail: "Local workload • Separate database",
     icon: Box,
     link: "/docs#campus",
   },
@@ -24,7 +24,7 @@ const modules = [
     name: "DeployShield",
     type: "Delivery",
     text: "Build, verify and promote releases with an approval trail.",
-    detail: "Planned • RabbitMQ and Argo CD",
+    detail: "Local validation • RabbitMQ",
     icon: Layers3,
     link: "/docs#delivery",
   },
@@ -91,7 +91,7 @@ export function Landing() {
               <p>{item.text}</p>
               <small>{item.detail}</small>
               <a href={item.link}>
-                {selected === 2 ? "View live diagnostics" : "Read the roadmap"}{" "}
+                {selected === 2 ? "View live diagnostics" : "Read the guide"}{" "}
                 <ArrowRight size={16} />
               </a>
             </article>
@@ -160,7 +160,7 @@ export function Diagnostics({ demo = false }: { demo?: boolean }) {
               [
                 "Session store",
                 "Runtime profile",
-                result.profile === "lite" ? "Redis" : "PostgreSQL",
+                result.profile === "windows" ? "PostgreSQL" : "Redis",
               ],
             ].map(([label, key, value]) => (
               <div key={key} className="row">
@@ -226,18 +226,34 @@ export function Docs() {
           organization membership, projects and audit events. Operations check
           membership and role before accessing organization data.
         </p>
-        <h2 id="campus">CampusFlow roadmap</h2>
+        <h2 id="campus">CampusFlow</h2>
         <p>
-          The first separate workload will track food orders from a student cart
-          through a staff queue to pickup. It will have its own identity and
-          data boundary.
+          Run <code>pnpm campus:container</code> and{" "}
+          <a href="http://127.0.0.1:3200">open CampusFlow</a>. Create a student
+          account, verify it in{" "}
+          <a href="http://127.0.0.1:8026">Campus Mailpit</a>, and order from a
+          canteen. Staff can open the queue in another browser profile.
+          CampusFlow has its own logins and database. Pay at pickup.
         </p>
-        <h2 id="delivery">Deployment roadmap</h2>
+        <h2 id="delivery">Deployment checks</h2>
         <p>
-          DeployShield will validate trusted templates, send requests to
-          isolated workers, deploy to a local Kind cluster and verify service
-          health. Automated releases and incident recovery are not available in
-          this build.
+          Run <code>pnpm standard:up</code> and open a project at{" "}
+          <a href="http://127.0.0.1:3300/projects">PulseOps Standard</a>. Queue
+          a CampusFlow template check and inspect its history. A worker
+          validates the target through RabbitMQ. The queue stops at approval.
+          The local operator approves a specific manifest in the terminal for
+          Argo CD to reconcile.
+        </p>
+        <p>
+          With the local cluster running, open{" "}
+          <a href="http://127.0.0.1:3210">CampusFlow on Kubernetes</a> and
+          verify student registration in{" "}
+          <a href="http://127.0.0.1:8036">cluster Mailpit</a>. Run{" "}
+          <code>pnpm dashboard</code> to view{" "}
+          <a href="http://127.0.0.1:3310/d/campusflow/campusflow-order-operations">
+            order metrics
+          </a>
+          .
         </p>
       </main>
       <Footer />

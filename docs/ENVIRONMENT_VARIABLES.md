@@ -1,5 +1,9 @@
 # Local configuration
 
+Standard reads `.local/worker.env` for the dedicated delivery role. The broker uses RABBITMQ_PASSWORD from `.env`. Standard maps 3300 and 4300 to the control web and API. Use the Standard launcher to load both files.
+
+CampusFlow reads `.local/campus.env`. CAMPUS_ADMIN_PASSWORD belongs to migration and database services, CAMPUS_DB_PASSWORD to the workload role. COMMONS_PASSWORD and LIBRARY_PASSWORD seed counter accounts on first migration. The browser receives none of these variables. CAMPUS_DB_HOST, CAMPUS_SMTP, CAMPUS_BIND and CAMPUS_PUBLIC select the application runtime. See [CampusFlow](CAMPUSFLOW.md).
+
 Keep the generated .env file private. Setup reads .env.example and fills new secrets with 32 random bytes each. Existing files are preserved. Neither profile needs an external API key.
 
 | Name                                                                              | Purpose                                 | Required             | Source or default                          | Classification     |

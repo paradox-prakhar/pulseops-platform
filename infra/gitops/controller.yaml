@@ -1,0 +1,50 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { namespace: campusflow-dev, name: campus-gitops }
+rules:
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [list, watch, get]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [campusflow]
+    verbs: [patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { namespace: campusflow-dev, name: campus-gitops }
+roleRef:
+  { apiGroup: rbac.authorization.k8s.io, kind: Role, name: campus-gitops }
+subjects:
+  - {
+      kind: ServiceAccount,
+      name: argocd-application-controller,
+      namespace: argocd,
+    }
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  namespace: argocd
+  name: campus-local
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+type: Opaque
+stringData:
+  name: pulseops-local
+  server: https://kubernetes.default.svc
+  namespaces: campusflow-dev
+  clusterResources: "false"
+  config: "{}"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata: { name: campus-local, namespace: argocd }
+spec:
+  sourceRepos: ["git://campus-git.argocd.svc.cluster.local:9418/release.git"]
+  destinations:
+    - namespace: campusflow-dev
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - { group: apps, kind: Deployment }
+  clusterResourceWhitelist: []

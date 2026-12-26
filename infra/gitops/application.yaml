@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: campusflow
+  namespace: argocd
+spec:
+  project: campus-local
+  source:
+    repoURL: git://campus-git.argocd.svc.cluster.local:9418/release.git
+    targetRevision: main
+    path: dev
+    directory:
+      include: deployment.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: campusflow-dev
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: campusflow
+      jsonPointers: [/spec/replicas]
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - RespectIgnoreDifferences=true
+      - ApplyOutOfSyncOnly=true

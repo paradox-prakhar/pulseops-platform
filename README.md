@@ -1,8 +1,20 @@
 # PulseOps
 
-This local build supports verified accounts, organizations, invitations, projects, environment records, audit history and live control-plane diagnostics. A project records configuration. It does not run an application yet.
+PulseOps manages organizations, projects, environments and local deployment requests. [CampusFlow](docs/CAMPUSFLOW.md) runs independently and supports student ordering through staff pickup.
 
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Progress](PROGRESS.md) · [Tests](TEST_REPORT.md) · [Known limits](KNOWN_ISSUES.md)
+
+## Kubernetes, GitOps and monitoring
+
+See the [local cluster guide](docs/KUBERNETES.md) for checked prerequisites, bootstrap and the operator workflow. On this machine, the dedicated pulseops-local cluster serves [CampusFlow](http://127.0.0.1:3210) and [cluster Mailpit](http://127.0.0.1:8036). Use `.local/kind-staff.txt` for the cluster staff accounts. `pnpm cluster:status` reads the restricted agent. `pnpm dashboard` forwards the [Grafana dashboard](http://127.0.0.1:3310/d/campusflow/campusflow-order-operations) to loopback. Argo CD tracks an approved local Git commit. The Standard template queue remains independent of this operator approval.
+
+## Run CampusFlow or Standard
+
+With Docker Desktop running, use `pnpm run setup` then `pnpm campus:container` for [CampusFlow](http://127.0.0.1:3200) alone. Student verification goes to [Campus Mailpit](http://127.0.0.1:8026). Staff logins are in `.local/campus-staff.txt`. See the [order and pickup walkthrough](docs/CAMPUSFLOW.md).
+
+Use `pnpm standard:up` to build and start both applications with Redis, PostgreSQL, Mailpit, RabbitMQ and the worker. Open [PulseOps Standard](http://127.0.0.1:3300). The Standard control plane uses the same data and sessions as Docker Lite. Its API listens on 4300. The independent CampusFlow data stays on its own network. On a project page, queue a CampusFlow check for an environment, inspect its history, cancel an active request or retry a failed check. The worker stops at AWAITING_APPROVAL. Cluster release and approval controls remain pending.
+
+Use `pnpm standard:stop` to stop the added services and CampusFlow, retaining volumes and the shared Lite data services. Keep `.env`, `.local/worker.env` and `.local/campus.env`. Run `pnpm test:deploy` with Standard running to test recovery in disposable queues and a temporary control database. The local broker listens on 55672.
 
 ## Run Docker Lite
 

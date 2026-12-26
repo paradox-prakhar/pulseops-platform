@@ -17,6 +17,7 @@ import { z } from "zod";
 import { Store, token, digest, expires } from "./store.js";
 import { email, codeSchema, limit } from "./auth.js";
 import { allowed, type Permission } from "./policy.js";
+import { cancelJob, checkIdle, enqueue, listJobs } from "./delivery.js";
 
 const name = z.string().trim().min(2).max(60);
 function recent(createdAt: Date) {
@@ -40,6 +41,26 @@ export class Workspaces {
     if (!member || !allowed(member.role, action))
       throw new ForbiddenException("Access denied for this organization.");
     return { orgId, actorId: userId, role: member.role, createdAt };
+  }
+  @Get(":org/projects/:id/deployments") async jobs(
+    @Req() req: Request,
+    @Param("id") id: string,
+  ) {
+    return listJobs(this.db, (await this.scope(req, "read")).orgId, id);
+  }
+  @Post(":org/projects/:id/deployments") async queue(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    return enqueue(this.db, await this.scope(req, "edit"), id, body);
+  }
+  @Post(":org/projects/:id/deployments/:job/cancel") async cancelDeployment(
+    @Req() req: Request,
+    @Param("id") id: string,
+    @Param("job") job: string,
+  ) {
+    return cancelJob(this.db, await this.scope(req, "edit"), id, job);
   }
   @Post() async create(
     @Req() req: Request,
@@ -274,6 +295,7 @@ export class Workspaces {
     const { name } = z.strictObject({ name: environmentName }).parse(input);
     return this.db.$transaction(async (tx) => {
       const where = { id: environmentId, orgId, projectId };
+      await checkIdle(tx, orgId, projectId, environmentId);
       const before = await tx.environment.findFirstOrThrow({
         where,
         include: { project: true },
@@ -383,6 +405,7 @@ export class Workspaces {
     const { orgId, actorId } = await this.scope(req, "delete");
     const id = z.uuid().parse(raw);
     return this.db.$transaction(async (tx) => {
+      await checkIdle(tx, orgId, id);
       const p = await tx.project.delete({ where: { orgId_id: { orgId, id } } });
       await tx.auditEvent.create({
         data: { orgId, actorId, action: "project.deleted", subject: p.name },

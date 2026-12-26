@@ -11,17 +11,64 @@ services:
     mem_limit: 320m
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","pg_isready","-U","campus_admin","-d","campusflow"]
+      test: ["CMD", "pg_isready", "-U", "campus_admin", "-d", "campusflow"]
       interval: 3s
       retries: 20
   campus-mail:
     image: axllent/mailpit:v1.27
-    ports: ["127.0.0.1:1026:1025","127.0.0.1:8026:8025"]
+    ports: ["127.0.0.1:1026:1025", "127.0.0.1:8026:8025"]
     mem_limit: 96m
     restart: unless-stopped
     healthcheck:
-      test: ["CMD","/mailpit","readyz"]
+      test: ["CMD", "/mailpit", "readyz"]
       interval: 3s
+      retries: 12
+  campus-migrate:
+    profiles: [standard]
+    image: campusflow-migrate:local
+    build:
+      context: .
+      target: campus-migrate
+    depends_on:
+      campus-db:
+        condition: service_healthy
+    env_file: .local/campus.env
+    environment:
+      CAMPUS_DB_HOST: campus-db:5432
+    mem_limit: 384m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  campus:
+    profiles: [standard]
+    image: campusflow:local
+    build:
+      context: .
+      target: campus
+    depends_on:
+      campus-migrate:
+        condition: service_completed_successfully
+      campus-mail:
+        condition: service_healthy
+    environment:
+      CAMPUS_DB_HOST: campus-db:5432
+      CAMPUS_DB_PASSWORD: ${CAMPUS_DB_PASSWORD:?Run campus setup}
+      CAMPUS_SMTP: campus-mail
+    ports: ["127.0.0.1:3200:3200"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 320m
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3200/health/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 8s
+      timeout: 4s
       retries: 12
 volumes:
   campus-data:
