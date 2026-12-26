@@ -1,54 +1,221 @@
 # PulseOps
 
-**[Start here · local guide](QUICKSTART.md)** · [Open Operations](http://127.0.0.1:3400) · [Runbook](docs/OPERATIONS.md)
+PulseOps is a local developer platform for managing projects, checking releases and investigating incidents. Its demo application, **CampusFlow**, lets you place a student order, process it at a canteen counter and watch the service metrics change.
 
-On Windows, run `Start-PulseOps.cmd` or `pnpm run full` for the control workspace, the monitored Kubernetes app, Grafana and the incident journal. Keep the window open while using the dashboards. The local environment uses test data. See [optional infrastructure](docs/CLOUD.md) for the separate cloud templates.
+[Start the demo](#1-start-the-demo) · [Place an order](#4-place-and-collect-an-order) · [Run a failure drill](#7-run-a-failure-drill) · [Repeat the tests](#8-repeat-the-tests) · [Troubleshooting](#troubleshooting)
 
-PulseOps manages organizations, projects, environments and local deployment requests. [CampusFlow](docs/CAMPUSFLOW.md) runs independently and supports student ordering through staff pickup.
+## 1. Start the demo
 
-[Implementation plan](IMPLEMENTATION_PLAN.md) · [Progress](PROGRESS.md) · [Tests](TEST_REPORT.md) · [Known limits](KNOWN_ISSUES.md)
+The walkthrough uses the **Full** profile on Windows x64. It runs the workspace in Docker Compose and the monitored CampusFlow instance in a dedicated local Kubernetes cluster named `pulseops-local`. You can run the demo without an AWS account, external email service or AI key.
 
-## Kubernetes, GitOps and monitoring
+### Returning to an existing installation
 
-See the [local cluster guide](docs/KUBERNETES.md) for checked prerequisites, bootstrap and the operator workflow. On this machine, the dedicated pulseops-local cluster serves [CampusFlow](http://127.0.0.1:3210) and [cluster Mailpit](http://127.0.0.1:8036). Use `.local/kind-staff.txt` for the cluster staff accounts. `pnpm cluster:status` reads the restricted agent. `pnpm dashboard` forwards the [Grafana dashboard](http://127.0.0.1:3310/d/campusflow/campusflow-order-operations) to loopback. Argo CD tracks an approved local Git commit. The Standard template queue remains independent of this operator approval.
+Open the **original project folder**. Start Docker Desktop, then double-click `Start-PulseOps.cmd` or run `pnpm run full` in PowerShell. Keep the terminal open for the dashboards. Skip to [the service checks](#2-check-the-services).
 
-## Run CampusFlow or Standard
+### First installation
 
-With Docker Desktop running, use `pnpm run setup` then `pnpm campus:container` for [CampusFlow](http://127.0.0.1:3200) alone. Student verification goes to [Campus Mailpit](http://127.0.0.1:8026). Staff logins are in `.local/campus-staff.txt`. See the [order and pickup walkthrough](docs/CAMPUSFLOW.md).
+1. Install Git, Node.js 24.11 or later in the 24.x line, Docker Desktop with Linux containers and Compose, and the `kubectl` client. Install Google Chrome for the automated browser tests. The launcher downloads the pinned Kind and Helm tools. You can leave Docker Desktop's built-in Kubernetes disabled.
+2. Start Docker Desktop and wait for the engine. Open PowerShell in a private, preferably non-synced folder. Install the project's pnpm version if needed.
 
-Use `pnpm standard:up` to build and start both applications with Redis, PostgreSQL, Mailpit, RabbitMQ and the worker. Open [PulseOps Standard](http://127.0.0.1:3300). The Standard control plane uses the same data and sessions as Docker Lite. Its API listens on 4300. The independent CampusFlow data stays on its own network. On a project page, queue a CampusFlow check for an environment, inspect its history, cancel an active request or retry a failed check. The worker stops at AWAITING_APPROVAL. Cluster release and approval controls remain pending.
+   ```powershell
+   npm install --global pnpm@12.18.0
+   git --version
+   node --version
+   pnpm --version
+   docker info --format '{{.OSType}}'
+   docker compose version
+   kubectl version --client
+   ```
 
-Use `pnpm standard:stop` to stop the added services and CampusFlow, retaining volumes and the shared Lite data services. Keep `.env`, `.local/worker.env` and `.local/campus.env`. Run `pnpm test:deploy` with Standard running to test recovery in disposable queues and a temporary control database. The local broker listens on 55672.
+   Docker should print `linux`. Use a local Docker context. If a command is missing, reopen PowerShell after installing the tool.
 
-## Run Docker Lite
+3. Clone this repository and check the machine. Run all remaining commands from the repository root.
 
-Start Docker Desktop with the Linux engine. Use Node 24.11 or later in the 24.x line and pnpm 12.18. Run from the pulseops directory. Use `pnpm run setup` explicitly because pnpm also ships its own setup command.
+   ```powershell
+   git clone https://github.com/paradox-prakhar/pulseops-platform.git
+   cd pulseops-platform
+   pnpm run doctor
+   ```
+
+   The doctor reports tools, free memory and ports. Kind and Helm may be missing before first launch. If memory is limited, try [Lite](#smaller-profiles) for the workspace alone.
+
+4. Install dependencies and launch the stack. Use `pnpm run setup` exactly as written to invoke the project script.
+
+   ```powershell
+   pnpm run setup
+   pnpm run full
+   ```
+
+   The first run needs internet access for dependencies and container images. Setup generates local credentials and Prisma clients. The launcher starts the services, prepares the cluster, installs CampusFlow and monitoring, and checks that an unrelated pod cannot reach the database or app. Wait for the dashboard URLs. A first-run message about Helm bootstrap is expected. GitOps approval is only needed for the release drills.
+
+> **Keep the installation private.** The inboxes and local dashboards are accessible to people on this machine. Use test data and unique passwords. Preserve `.env` and `.local` with this installation. They include credentials and cluster identity. Never commit them or share them in a screen recording.
+
+## 2. Check the services
+
+Use `127.0.0.1` consistently so cookies, origin checks and verification links agree. The links below open services on the computer running the demo.
+
+| Open | What to check |
+| --- | --- |
+| [PulseOps workspace](http://127.0.0.1:3300) | The landing page reports **Control API online**. **Explore live demo** shows API measurements. |
+| [Workspace inbox](http://127.0.0.1:8025) | Mailpit receives workspace verification, invitation and reset emails. |
+| [CampusFlow](http://127.0.0.1:3210) | **The Commons** menu loads. Use this instance for the walkthrough. |
+| [CampusFlow inbox](http://127.0.0.1:8036) | A separate Mailpit receives student verification emails. |
+| [Operations](http://127.0.0.1:3400) | **Metrics endpoint** shows **Online** after the first scrape. An empty journal is normal. |
+| [Grafana](http://127.0.0.1:3310/d/campusflow/campusflow-order-operations) | The read-only order dashboard opens with 12 panels. |
+
+For a quick readiness check, open a **second PowerShell window** in the project folder. Both HTTP checks should return `200`. Cluster status should show at least one ready replica.
 
 ```powershell
-pnpm run doctor
-pnpm run setup
-pnpm dev
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:4300/health/ready).StatusCode
+(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:3210/health/ready).StatusCode
+pnpm cluster:status
 ```
 
-Open [PulseOps](http://127.0.0.1:3000) using the numeric host. The default is now Docker Lite. PostgreSQL, Redis and Mailpit run in Compose. Bootstrap generates local credentials only when `.env` is absent. Keep that file with your data. The launcher applies migrations and compiles Nest before serving Next in development mode. Restart the launcher for API changes. Stop with Ctrl+C. Use `pnpm infra:down` to stop the containers while retaining database and Redis volumes.
+## 3. Create a workspace and check a release
 
-Use development-only accounts and passwords. This directory is under OneDrive on the original machine. Git ignores local secrets, mail and database files. Sync software has its own settings. Keep development data private and prefer a non-synced directory for long-lived databases.
+1. Open [Register](http://127.0.0.1:3300/register). Use a fresh test address such as `owner01@example.test` and a unique password of 12–128 characters.
+2. When **Check your inbox** appears, open the [workspace inbox](http://127.0.0.1:8025). Find the newest message addressed to you. Follow the entire link, including the part after `#`. Confirm your registration password and sign in.
+3. Enter **North Campus** as the organization name and submit. You become the owner. No default administrator password is needed.
+4. Select **New project**, enter **CampusFlow**, keep **Development** as the initial environment and submit. Reload the page. The project and environment should still be there.
+5. Open the project. Under **DeployShield · CampusFlow**, select **Queue Development**. Expand the newest request to see its ID, attempt number and timestamped history.
+6. Wait for **awaiting approval**. The worker has validated the local template through RabbitMQ. You can select **Cancel request** to release the environment for another run. Requests expire after 30 minutes. Failed checks have a **Retry check** action.
 
-## First workspace
+**What this proves.** The workspace records the request and a background worker processes it. The workspace queue and the [operator's GitOps approval](#6-prepare-the-local-release-drills) are separate. Queueing a check leaves the running Kubernetes version unchanged.
 
-1. [Register](http://127.0.0.1:3000/register) using a development address and a fresh password of 12–128 characters.
-2. Open [Mailpit](http://127.0.0.1:8025), select the newest message addressed to you, and follow the full link including the fragment. Confirm your registration password. If you migrated an unverified account, [request a fresh verification link](http://127.0.0.1:3000/resend-verification). No external mail is sent. The link expires after one hour.
-3. Sign in and create an organization. Its creator is the owner. No default admin account or API key is needed.
-4. Choose **New project**, enter a name and select the initial environment. Open a project to edit it or add or rename an environment. Setup drafts are saved in this browser. Use **Ctrl+K** or **Cmd+K** to find a project.
-5. Invite a second account from **Team**. Sign in with that address before opening the invitation link. Revoke pending invitations from **Team**. Changing a role signs that member out. If prompted, confirm your password and repeat the action. Owners and admins can inspect **Audit log**. **Sessions** lets you revoke a different session or sign out everywhere.
-6. [Live diagnostics](http://127.0.0.1:3000/demo) measure round trip, query time, API memory and uptime every 15 seconds. The landing page terrain is an illustration. Its labels are real measurements.
+**Optional team demo.** Use **Ctrl+K** to find the project, then **Add environment** to add Staging. Go to **Team**, send an invitation to a second test address, then select **Revoke**. Open **Audit log** and find `invitation.revoked`. To demonstrate joining instead, register and sign in as the invited address in another browser profile before following the invitation link.
 
-## Runtime profiles
+## 4. Place and collect an order
 
-Use a running local Docker engine with the Compose plugin. Run `pnpm run setup` then `pnpm dev:lite`. On Linux use `bash scripts/setup.sh` and `pnpm dev:lite`. This starts PostgreSQL on 55432, Redis on 56379 and [Mailpit](http://127.0.0.1:8025) with SMTP on 1025. The two apps run on the host. Windows native and Compose use separate databases. Use `pnpm infra:logs` for diagnostics and `pnpm infra:down` to stop containers and keep named volumes. The optional Windows x64 fallback runs with `pnpm dev:windows`. It uses `.local/postgres` on port 55433 and `.local/mail`. Stop its database with `pnpm db:stop`. The one-time local import does not synchronize databases. The original data stays in the native profile. Do not re-import into an active workspace.
+CampusFlow uses separate accounts and a separate PostgreSQL database. Keep the student and staff windows side by side. Use a normal window and a private window, or two distinct browser profiles.
 
-## Verify
+### Student window
 
-Use `pnpm run verify` for Prisma generation, lint, strict types, Jest and production builds. With the app servers stopped and the containers healthy, run `pnpm test:lite` and `pnpm test:e2e:lite`. The separate `node scripts/test-recovery.mjs` check briefly stops this project’s Redis and restarts it. Run it only when no other local testing is active. For native regression checks run `pnpm test:integration` and `pnpm test:e2e` on Windows x64 after building. Both create disposable test databases, leaving the development database intact. Browser tests use installed Chrome. Docker test mail goes to Mailpit. Generated screenshots and native mail stay under `.local`. No production credentials are needed.
+1. Open [CampusFlow](http://127.0.0.1:3210), select **Sign in → Create student account** and register a new address such as `student01@example.test` with a fresh 12–128 character password.
+2. Open the [CampusFlow inbox](http://127.0.0.1:8036). Follow the newest link for that student, enter the registration password, select **Verify your email** and sign in.
+3. Choose **The Commons**, add **Paneer tikka bowl** and select **Place order**. If it is sold out, pick another available item from the same counter.
+4. Note the ticket number. Leave the ticket open. Payment is due at pickup. No payment gateway is used.
 
-See [configuration](docs/ENVIRONMENT_VARIABLES.md), [API](docs/API.md), [security](SECURITY.md) and [architecture](ARCHITECTURE.md). The complete long-term backlog is in [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md).
+### Staff window
+
+1. In the other browser profile, open [the same CampusFlow address](http://127.0.0.1:3210). Select **Sign in**.
+2. Open `.local/kind-staff.txt` privately in the project folder. Use `commons@campus.test` and the generated password on that line. Staff only see their own counter. The Library Café account cannot process a Commons ticket.
+3. Find the student's ticket number. Perform each action in order and watch the student window update.
+
+| Staff action | Student sees |
+| --- | --- |
+| Accept order | Accepted |
+| Start preparation | Preparing |
+| Mark ready | Ready for pickup |
+| Confirm pickup | Collected |
+
+4. Reload the student window and select **My orders**. The ticket should still say **Collected**. For another demo, start a new order. Staff can also use **Manage menu** to change availability.
+
+The API checks prices and availability at checkout, assigns a daily ticket number per counter and saves the order and its history. Socket.IO tells authenticated browsers when to fetch updated data.
+
+## 5. Follow the order in monitoring
+
+1. Wait about 15 seconds after pickup. In [Operations](http://127.0.0.1:3400), select the refresh button. Look for **Active tickets** and **Pickups since restart**. Compare the counts before and after another order if the database already contains tickets.
+2. Open [Grafana](http://127.0.0.1:3310/d/campusflow/campusflow-order-operations). Compare **Queue by canteen**, **Picked up · current pods** and **Mean wait · current pods**. Counts reset when application pods restart. The database keeps the order history.
+3. Run `pnpm test:signals` in the second terminal. It sends a menu request and looks for the same request ID in a Loki log and a Tempo trace. A pass also confirms the menu database span was found and the test query value was excluded.
+4. If latency and availability show a dash, run `pnpm test:load`. This sends local menu reads from two k6 clients for 15 seconds. Wait for another scrape and refresh. These two measurements require at least 20 requests in five minutes.
+
+Prometheus checks scrape health, a 99.5% availability objective and a 500 ms p95 latency threshold. A p95 of 500 ms means 95% of measured requests finished within half a second. Grafana displays the signals. Alertmanager sends alerts to the incident journal.
+
+## 6. Prepare the local release drills
+
+**Optional operator step.** The order demo works without this step. The drills require Argo CD to report a healthy, synced CampusFlow application. Run commands from the repository root against the dedicated development cluster only.
+
+1. Check the local application.
+
+   ```powershell
+   kubectl --kubeconfig .local/pulseops-local.yaml --context kind-pulseops-local -n argocd get application campusflow
+   ```
+
+   If the status is **Synced** and **Healthy**, skip to [step 7](#7-run-a-failure-drill). If the application is absent after first bootstrap, continue below. For a previously approved revision that needs another sync, use `pnpm gitops:reconcile`.
+
+2. Review the pinned image and rendered development Deployment, then obtain its approval hash.
+
+   ```powershell
+   $image = (Get-Content .local/kind-image.txt -Raw).Trim()
+   .\.local\helm.exe template campusflow infra/helm/campusflow --namespace campusflow-dev --set-string "image=$image"
+   pnpm gitops:candidate
+   ```
+
+3. Check the image digest, target namespace and deployment settings. If you approve them, paste the **64-character hash** from the last command when prompted.
+
+   ```powershell
+   $approved = Read-Host "Reviewed candidate hash"
+   pnpm gitops:approve $approved
+   ```
+
+4. After approval succeeds, run `pnpm gitops:reconcile`. Wait for **PASS: live Argo CD revision, approved digest and ingress**. The command checks the Git revision, live image and application readiness. Approval is single-use and creates a commit in a separate local release repository. It does not publish to GitHub.
+
+For a changed application image, see the [GitOps build and review procedure](docs/KUBERNETES.md#local-gitops) before approving another revision.
+
+## 7. Run a failure drill
+
+Keep [Operations](http://127.0.0.1:3400) open. Each drill creates a temporary copy of the approved image. Only generated test requests go to that copy. Student and staff traffic stays on the stable service.
+
+1. Run `pnpm drill`. Watch **Release checks** for **PASS** at 5%, 25%, 50% and 100% of test traffic. **BLOCK** means the baseline or evidence was insufficient. Check service health before continuing.
+2. Run `pnpm drill:fault`. This deliberately gives the temporary copy an unusable database address. Expect **ABORT** at 5% after five failed candidate requests. The intended result is a rejected candidate and a successful drill.
+3. Refresh the journal and expand **Development canary rejected**. Follow **Detected → Acknowledged → Investigating → Mitigating → Resolved → Closed**. The runner stops candidate requests and checks the stable menu three times before closing the incident. If verification fails, investigate the open incident using the [runbook](docs/OPERATIONS.md).
+4. Read **Likely cause** and its evidence references. The local rules engine suggests checks and cannot deploy code. Run `pnpm test:operations` immediately after the fault drill to verify the journal, receiver authorization and mobile and desktop layouts.
+
+This demonstrates an isolated rejection and recovery check. Production traffic shifting, automatic Git rollback and external paging remain outside the local demo.
+
+## 8. Repeat the tests
+
+Run these commands one at a time in the second terminal. Keep Full running and leave ports 3000 and 4000 free for the browser fixtures. Use a test installation. The cluster test creates a student and a completed order, and the drills add journal entries.
+
+| Command | Passing result |
+| --- | --- |
+| `pnpm run verify` | Prisma generation, lint, TypeScript, Jest and four builds succeed |
+| `pnpm test:chart` | Helm checks pass, including rejected namespace and image changes |
+| `pnpm test:e2e:lite` | Three Chrome scenarios pass for public pages, workspace actions and accessibility |
+| `pnpm test:deploy` | Worker authorization, retries, cancellation and duplicate handling pass |
+| `pnpm test:campus` | Isolated checkout, concurrency and cross-process updates pass |
+| `pnpm test:cluster` | Network isolation, staff pickup and persistence after reload pass |
+| `pnpm test:monitoring` | After a pickup and a 15-second wait, Grafana returns 12 viewer panels and metrics |
+| `pnpm test:signals` | Request and trace IDs correlate across logs and traces |
+| `pnpm test:load` | All menu checks pass, HTTP failure rate stays below 1% and p95 stays below 500 ms |
+| `pnpm test:restore` | Selected row counts match across three isolated PostgreSQL restores. Run while idle |
+| `pnpm drill` → `pnpm drill:fault` → `pnpm test:operations` | Healthy stages pass, fault is rejected and the six-event incident is verified |
+
+**Recorded results.** The Windows demo passed the workspace and two-browser pickup journeys. One local k6 run completed 196 of 196 menu checks with a 5 ms p95. The restore drill took 8.47 seconds including setup and cleanup. It discards the temporary database and creates no durable backup. These figures describe one local run. A fresh independent machine, production capacity and disaster recovery targets remain unverified.
+
+[Detailed test evidence](TEST_REPORT.md) · [QA matrix](FINAL_QA_REPORT.md) · [Known limitations](KNOWN_ISSUES.md)
+
+## Stop and resume
+
+- Press **Ctrl+C** in the launcher terminal to stop the dashboard forwards it owns. Containers and persistent data remain.
+- To stop the additional Compose services, run `pnpm standard:stop`. Shared Lite services and the Kind cluster remain running. If you quit Docker Desktop, other Docker projects on this computer will stop too.
+- To resume, start Docker Desktop and run `pnpm run full` in the original folder. Keep the Kind node, volumes and local credentials together. Deleting the node discards its local database and journal. Logs and traces are temporary.
+
+## Troubleshooting
+
+| Symptom | What to do |
+| --- | --- |
+| No verification message | Check the recipient and newest message. Use port 8025 for PulseOps and 8036 for Kubernetes CampusFlow. Links expire after one hour. [Resend workspace verification](http://127.0.0.1:3300/resend-verification) or register the unverified student again. |
+| The student turns into the staff user | Use separate browser profiles. Tabs in a shared profile use the same session. |
+| Staff cannot see a ticket | Check the counter, ticket number, port 3210 and `.local/kind-staff.txt`. The Compose app on 3200 has different credentials and data. |
+| Queue button is missing or disabled | Use port 3300 with an editing role. Expand any active request for the same environment. Cancel it or allow it to expire. |
+| Dashboard unavailable | Keep the launcher running. Restart only the missing forward with `pnpm desk` or `pnpm dashboard` in a separate terminal. |
+| Unknown cluster or failed isolation probe | Stop the demo. Use the original workspace and [operator recovery checks](docs/OPERATIONS.md). Never bypass the identity or network checks. |
+| Ports already in use | Run `pnpm run doctor` and check whether the demo is already running. Keep port 3400 available for Operations. |
+
+## Smaller profiles
+
+After `pnpm run setup`, choose one profile instead of Full if you only need part of the application.
+
+| Profile | Start | Open |
+| --- | --- | --- |
+| Lite | `pnpm dev:lite` | [Workspace](http://127.0.0.1:3000) and [inbox](http://127.0.0.1:8025). API on 4000 |
+| Standard | `pnpm standard:up` | [Workspace](http://127.0.0.1:3300), worker and [Compose CampusFlow](http://127.0.0.1:3200) |
+| CampusFlow alone | `pnpm campus:container` | [Storefront](http://127.0.0.1:3200), [inbox](http://127.0.0.1:8026) and `.local/campus-staff.txt` |
+| Native Windows fallback | `pnpm dev:windows` | [Workspace](http://127.0.0.1:3000) with separate local PostgreSQL and file mail in `.local/mail` |
+
+Lite and Standard share control data. The Windows fallback uses separate storage. Stop Lite with Ctrl+C and `pnpm infra:down` when no other profile needs those services. Stop native PostgreSQL with `pnpm db:stop`.
+
+## More documentation
+
+[Quick guide](QUICKSTART.md) · [Architecture](ARCHITECTURE.md) · [Configuration](docs/ENVIRONMENT_VARIABLES.md) · [API](docs/API.md) · [CampusFlow](docs/CAMPUSFLOW.md) · [Kubernetes and GitOps](docs/KUBERNETES.md) · [Operations](docs/OPERATIONS.md) · [Security](SECURITY.md) · [Optional cloud templates](docs/CLOUD.md) · [Implementation plan](IMPLEMENTATION_PLAN.md) · [Progress](PROGRESS.md)
