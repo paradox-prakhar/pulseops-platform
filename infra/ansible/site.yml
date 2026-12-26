@@ -1,0 +1,9 @@
+---
+- name: Prepare reviewed Ubuntu hosts
+  hosts: pulseops_demo
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  roles:
+    - host
+    - containers

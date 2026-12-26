@@ -1,4 +1,14 @@
-# Kubernetes checkpoint
+# Local release verification
+
+- `pnpm run verify` passed generation, lint, types, Jest and four builds. `pnpm test:chart` passed the workload and denial cases. `pnpm test:deploy` passed worker redelivery, cancellation, duplicate and role checks. `pnpm test:e2e:lite` passed 3/3, including automated public accessibility and the complete account-to-project flow.
+- `pnpm test:campus` passed against the separate database. `pnpm test:cluster` initially saw an intermittent agent 503, then a failed isolation assertion after Docker restart. Kind's policy controller had shut down. Raising the CPU and memory limits and rolling the controller restored enforcement. The final probe reached mail and timed out on the database and app as expected. HPA, authorization, two Chrome sessions, email verification, pickup and reload passed. Startup now probes the same policy.
+- `pnpm test:monitoring` passed all 12 panels and recorded one new pickup with matching 658 request and duration observations. `pnpm test:signals` matched trace `a5633d30ec2c3475d1fe0c80c9d339f1` across a structured log and HTTP/menu spans while excluding the test query value.
+- Healthy drill `d1ab1ea17f15e02f` passed 5/25/50/100 candidate samples with zero failures. An initial fault run lost the evidence connection. The runner now uses its own local forward, bounded retries and idempotent writes. Fault `3ec191b1bf6e890a` failed 5/5 with risk 100, stopped, verified three stable responses and closed after an authenticated Alertmanager delivery. `pnpm test:operations` passed before and after that run at 360 and 1440 px, including denial of unauthenticated writes and six evidence links. The earlier incident remained after replacing the operations pod.
+- `pnpm test:restore` restored three fresh archives in a disposable network-isolated PostgreSQL container. Control, Compose CampusFlow and Kind CampusFlow selected counts matched in 1860, 1812 and 2313 ms respectively. Total including startup and cleanup was 8472 ms. No data-loss interval or complete system recovery was measured.
+- `pnpm test:load` passed 196/196 menu checks with two clients for 15 seconds and a 5 ms p95 on the initial run. This is a local smoke test.
+- Terraform 1.12.2 formatted and validated the templates with AWS provider 5.100.0 and the backend disabled. Trivy 0.69.3 embedded configuration rules reported zero HIGH/CRITICAL findings on four Terraform files without account inputs. Ansible Core 2.19.4 syntax passed. No external environment was provisioned.
+
+## Earlier Kubernetes checkpoint
 
 Final verification on revision `a04112ce2dbdc957465ac64234cc2a1e5eba8182` passed `pnpm test:cluster` followed by `pnpm test:monitoring`. The new workload exported one completed order, zero outstanding tickets, 91 HTTP requests and 91 duration samples at scrape time. Grafana returned 12 provisioned panels with viewer permissions. The first post-rollout HPA assertion ran before the replacement pod had its CPU baseline. The check now waits for measured utilization. The full workspace verification completed all four builds and lint passed. Both Helm charts linted successfully.
 

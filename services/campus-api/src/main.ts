@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { observe } from "./telemetry.js";
 import { NestFactory } from "@nestjs/core";
 import {
   Module,
@@ -14,14 +15,7 @@ import { Server } from "socket.io";
 import { ZodError } from "zod";
 import { randomUUID } from "node:crypto";
 import helmet from "helmet";
-import {
-  Campus,
-  env,
-  origin,
-  registerQueue,
-  requests,
-  latency,
-} from "./runtime.js";
+import { Campus, env, origin, registerQueue } from "./runtime.js";
 import { Orders } from "./orders.js";
 import { Identity } from "./identity.js";
 @Controller("health")
@@ -61,31 +55,19 @@ app.use(
 );
 app.use((req: Request, res: Response, next: NextFunction) => {
   if (req.path.startsWith("/api/")) {
-    const id = randomUUID(),
-      start = performance.now();
-    res.set({ "Cache-Control": "no-store", "X-Request-ID": id });
-    res.once("finish", () => {
-      const duration = performance.now() - start;
-      const labels = { method: req.method, status: res.statusCode };
-      requests.add(1, labels);
-      latency.record(duration / 1000, labels);
-      if (req.method !== "GET" || res.statusCode >= 400)
-        console.log(
-          JSON.stringify({
-            id,
-            service: "campusflow",
-            ...labels,
-            durationMs: Math.round(duration),
-          }),
-        );
+    res.set({ "Cache-Control": "no-store", "X-Request-ID": randomUUID() });
+    return observe(req, res, () => {
+      if (
+        !["GET", "HEAD"].includes(req.method) &&
+        (!req.is("application/json") ||
+          req.headers.origin !== origin ||
+          req.headers["x-campus"] !== "1")
+      )
+        return res
+          .status(403)
+          .json({ message: "Check your CampusFlow origin." });
+      next();
     });
-    if (
-      !["GET", "HEAD"].includes(req.method) &&
-      (!req.is("application/json") ||
-        req.headers.origin !== origin ||
-        req.headers["x-campus"] !== "1")
-    )
-      return res.status(403).json({ message: "Check your CampusFlow origin." });
   }
   next();
 });

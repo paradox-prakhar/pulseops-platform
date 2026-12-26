@@ -1,3 +1,4 @@
+import { menuRead } from "./telemetry.js";
 import {
   Controller,
   Post,
@@ -64,10 +65,12 @@ const conflict = () =>
 export class Orders {
   constructor(private db: Campus) {}
   @Get("canteens") menu() {
-    return this.db.canteen.findMany({
-      orderBy: { name: "desc" },
-      include: { items: { orderBy: { name: "asc" } } },
-    });
+    return menuRead(() =>
+      this.db.canteen.findMany({
+        orderBy: { name: "desc" },
+        include: { items: { orderBy: { name: "asc" } } },
+      }),
+    );
   }
   @Post("menu") async addMenu(@Req() req: Request, @Body() body: unknown) {
     const canteenId = await this.db.staff(req);

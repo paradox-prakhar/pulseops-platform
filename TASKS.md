@@ -13,5 +13,12 @@
 - [x] Phase 11 local gate. Restricted Argo CD Core, Git bundle and image pinning, approval replay protection, live self-healing and CI workflow definitions.
 - [ ] Phase 11 connected work. Verify GitHub-hosted checks, SBOM, signing and publishing with approved external configuration. Connect Standard approvals and verify promotion.
 - [x] Phase 12 metrics. OpenTelemetry, Prometheus discovery, HPA CPU and a provisioned Grafana viewer.
-- [ ] Phase 12 remaining work. Trace propagation and storage, log aggregation, alert routing, SLO checks and Full profile orchestration.
-- [ ] Continue phases 13–18 from IMPLEMENTATION_PLAN.md. Include manual screen-reader testing and production security hardening.
+- [x] Phase 12 local profile. Correlated logs and traces, SLO rules, Alertmanager and launcher.
+- [x] Phases 13–15 local drills. Measured staged requests, rejection and stable probes, persistent evidence and deterministic analysis.
+- [ ] Connected progressive delivery. Route an authorized new revision, reconcile rollback through Git and integrate on-call notifications.
+- [x] Phase 16 local evidence. Isolated restore checks and k6 smoke run.
+- [ ] Scheduled encrypted backups, point-in-time recovery, recovery objective measurement and sustained load testing.
+- [x] Phase 17 templates. Terraform format and validation, offline high/critical configuration scan and Ansible syntax.
+- [ ] Cloud integration, private networking and access review before any separately authorized deployment.
+- [x] Phase 18 local handoff. Launcher, working guide, evidence and source archive.
+- [ ] Fresh independent machine, manual screen-reader testing, production hardening and external release workflow.

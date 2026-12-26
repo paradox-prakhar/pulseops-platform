@@ -16,6 +16,10 @@ CampusFlow runs from a separate Compose project, network, credentials, Mailpit a
 
 ## Current local runtime
 
+Full combines Standard with the dedicated Kind development cluster. Prometheus evaluates scrape availability, a 99.5% HTTP availability objective and 500 ms p95 latency. The latter two use a five-minute window with a 20-request minimum. Bounded OTLP/HTTP exports send allow-listed CampusFlow logs and spans through Alloy to Loki and Tempo. Grafana queries all three data sources. Metrics, logs and traces are temporary.
+
+Alertmanager authenticates to a FastAPI receiver in the monitoring namespace. A node-local SQLite volume stores event sequences and stage results. The browser reads the journal and aggregated metrics. Writes require the operator token. The deterministic incident report cites stored events. It cannot deploy or change a workload. A separate CLI tests an immutable development image in a temporary Job, samples controlled traffic and verifies stable responses before recording recovery.
+
 Lite runs Next and Nest on the host with PostgreSQL, Redis and Mailpit in Docker. Standard uses the same data services with containerized web and API on loopback ports 3300 and 4300. The optional native profile keeps its own storage. Membership changes lock the organization before checking the final-owner invariant. Role changes invalidate the affected account's sessions.
 
 Socket.IO checks browser origin, session validity and membership on connection and again before sending a change notification. The browser refetches authoritative REST data after every invalidation and reconnect. Project polling handles periods without a live channel. The subscription never sends project or member details.

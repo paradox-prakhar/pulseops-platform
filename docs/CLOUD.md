@@ -1,0 +1,10 @@
+# Optional infrastructure review
+
+The local product makes no AWS calls. These are review templates. No account, backend, host or registry has been connected.
+
+- `infra/terraform` defines a private VPC and two subnets, access rules, IAM roles, encrypted versioned storage, immutable image registry and monitoring. Demo selects a private Linux instance. Staging selects a private EKS control plane, PostgreSQL and Redis. The examples contain no account credentials. Supply a reviewed AMI for demo or a restricted Redis group for staging.
+- Validate from that folder with `terraform init -backend=false`, `terraform fmt -check -recursive` and `terraform validate`. Use `trivy config --severity HIGH,CRITICAL --exit-code 1 .` to inspect the templates. Repeat scanning with approved environment values. Static checks cannot confirm live permissions or reachability.
+- For future authorized use, use an existing private, encrypted, versioned S3 backend with distinct keys per environment. Set bucket, key, region and KMS key ID in a private `.backend.hcl` file. The backend requires native lockfiles. Restrict state and lock access to the appropriate operator role. Keep plans, backups, variable files and temporary credentials out of Git and the ZIP.
+- Before deployment, review network routes, VPC endpoints, private administration and package access. Add worker capacity and workload permissions to staging. Review alert destinations, database credentials, backup retention, application ingress and TLS. The templates alone do not deploy PulseOps. No public access is provided.
+- Estimate instance hours, encrypted disks, endpoints, data transfer, registry, KMS and logs. Staging adds a control plane, workers, multi-zone database and replicas. Calculate regional costs and set a budget before separate authorization.
+- `infra/ansible/site.yml` contains Ubuntu 24 host and container runtime roles. Check with `ansible-playbook --syntax-check -i pulseops_demo, site.yml` from the Ansible folder. An actual run requires a private inventory, a reachable authorized host, privilege escalation and the explicit `pulseops_authorized` flag. Host changes were not executed.

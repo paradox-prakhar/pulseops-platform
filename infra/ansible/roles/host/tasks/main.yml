@@ -1,0 +1,20 @@
+---
+- name: Check explicit host opt-in and operating system
+  ansible.builtin.assert:
+    that:
+      - pulseops_authorized | default(false) | bool
+      - ansible_facts['distribution'] == 'Ubuntu'
+      - ansible_facts['distribution_major_version'] == '24'
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: [ca-certificates, unattended-upgrades]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Restrict application configuration directory
+  ansible.builtin.file:
+    path: /etc/pulseops
+    owner: root
+    group: root
+    mode: "0700"
+    state: directory

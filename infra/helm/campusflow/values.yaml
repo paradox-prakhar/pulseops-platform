@@ -1,3 +1,3 @@
 # The bootstrap overrides this reference with the locally imported AMD64 manifest.
-image: docker.io/library/campusflow@sha256:a518b19fc3d60a462e323bb188c9f93539af953e64fbeff46f04912710af161e
+image: docker.io/library/campusflow@sha256:b4e99fb83b2777695d6082cec949b9f22c9817e6ecdb894e13d8607b0293824b
 databaseSecret: campus-runtime

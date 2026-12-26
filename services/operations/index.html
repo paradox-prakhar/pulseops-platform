@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseOps · Operations</title>
+<link rel="stylesheet" href="/desk.css">
+<script src="/desk.js" defer></script>
+</head>
+<body>
+<header><div class="bar"><a class="brand" href="/" aria-label="PulseOps home"><svg width="31" height="28" viewBox="0 0 36 32" aria-hidden="true"><path fill="currentColor" d="M0 23 7 9h6L6 23zm8 6L21 3h6L14 29zm10-2L29 5h6L24 27z"/></svg>PulseOps</a>
+<nav><a href="http://127.0.0.1:3300/projects">Projects ↗</a><a href="http://127.0.0.1:3210">CampusFlow ↗</a><a href="http://127.0.0.1:3310/d/campusflow/campusflow-order-operations">Grafana ↗</a></nav></div></header>
+<main>
+<div class="heading"><div><div class="label">CampusFlow &nbsp; / &nbsp; Development</div><h1>Operations</h1></div>
+<div class="refresh"><small id="updated" role="status">Reading telemetry…</small><button id="reload" type="button" aria-label="Refresh now">↻</button></div></div>
+<section id="metrics" aria-label="Service metrics"></section>
+<p class="foot">The five-minute window needs at least 20 requests to show latency and availability. Pickup counts reset when application pods restart.</p>
+<div class="columns">
+<section><div class="title"><h2>Incident journal</h2><span id="count"></span></div>
+<div id="incidents">Loading incidents…</div></section>
+<aside><div class="title"><h2>Release checks</h2></div>
+<p class="note">Isolated traffic only. Each stage compares the candidate with the stable service.</p><div id="stages"></div>
+<div class="guide">
+<div class="label">Quick guide</div>
+<h3>Follow an order</h3>
+<ol><li>Register in <a href="http://127.0.0.1:3210">CampusFlow</a> and verify your email in <a href="http://127.0.0.1:8036">Mailpit</a>.</li><li>Order a dish. In a separate browser profile, use the staff queue to prepare it and confirm pickup.</li><li>Open <a href="http://127.0.0.1:3310/d/campusflow/campusflow-order-operations">Grafana</a> for latency and order metrics. Select a journal entry to inspect its evidence.</li></ol>
+</div></aside></div>
+<footer>pulseops-local &nbsp; / &nbsp; campusflow-dev <span>Operator view · Read only</span></footer>
+</main></body></html>

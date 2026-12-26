@@ -20,6 +20,8 @@ Phase 10 passed on pulseops-local. A single dedicated Kind v0.31.0 node runs Kub
 
 Phase 11 local verification passed. Argo CD Core applies an approved commit in the separate local release repository. Two revisions reached Synced and Healthy. Reusing the approval was denied. Self-healing restored the test annotation. CI and manual release-candidate workflows were added without dispatch. External signing, publishing and promotion are unverified. Operator approval remains separate from the Standard template queue.
 
-## Next task
+## Local delivery
 
-Phase 12 is in progress. Prometheus and a provisioned Grafana viewer are running in monitoring. The dashboard is forwarded to 3310. Continue with distributed tracing, centralized logs, SLOs, alert routing and Full profile orchestration. See docs/KUBERNETES.md for operations and remaining integration work.
+Phases 12–15 now include Full startup, the live [operations desk](http://127.0.0.1:3400), SLO checks, request correlation in Loki and Tempo, isolated release drills, a persistent incident journal and offline, rule-based evidence review. The approved local revision `1244fc2bcaefb25e7b3c7a53d15c9d398f9bb0a2` is independent of the workspace Git history. A four-stage healthy rehearsal passed. A fault at the first stage triggered Alertmanager and verified recovery. This tests a disposable copy of the approved build. Production traffic routing and automated Git rollback are outside this release.
+
+Phases 16–18 include local restore and k6 checks, validated cloud templates, a Windows launcher, a short guide and the QA matrix. The original database and credentials remain separate. See [tests](TEST_REPORT.md), [remaining work](TASKS.md) and [operations](docs/OPERATIONS.md).

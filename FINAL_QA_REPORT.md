@@ -14,7 +14,11 @@ The Windows control plane, CampusFlow and Standard Compose passed the local gate
 | Kubernetes                                             | Live authorized workload                                    | Kind, Helm, restricted agent, data isolation, policy and Chrome pickup passed       | Pass    |
 | Local GitOps                                           | Reconcile approved revision                                 | Argo CD Synced and Healthy, replay rejected, recovery annotation restored           | Pass    |
 | External delivery                                      | Connected build, signing and release                        | Workflow definitions only. No dispatch or publishing                                | Open    |
-| Observability                                          | Correlated metrics, logs and traces                         | Live Prometheus and Grafana. Central logs and traces remain open                    | Partial |
+| Observability | Correlated local signals | 12 Grafana panels and matching Loki and Tempo evidence | Pass |
+| Canary rehearsal | Healthy and faulty candidates | Four passing stages and first-stage rejection with three stable probes | Pass |
+| Operations | Authenticated alerts and readable evidence | Persistent timeline, six events, 360/1440 px Chrome and negative auth | Pass |
+| Recovery and load | Local smoke checks | Three database restores and two k6 clients. Scheduled backup and RPO remain open | Partial |
+| Optional AWS | Static checks only | Terraform validation, Trivy configuration checks and Ansible syntax passed | Partial |
 | Identity and isolation                                 | Reject expired sessions, replay and unauthorized operations | scripts/integration.mjs passed, including foreign project edit returning 404        | Pass    |
 | Project lifecycle                                      | Store, edit, add environments and delete with audit         | API workflow passed, UI retained project across reload                              | Pass    |
 | Browser journey                                        | Verify, sign in, onboard, manage a project and reset        | Playwright 3 of 3, including keyboard search, invite revocation and mobile sign-out | Pass    |
@@ -24,6 +28,6 @@ The Windows control plane, CampusFlow and Standard Compose passed the local gate
 | Redis outage                                           | API remains live and recovers readiness                     | Ready 200 → 503 → 200, live 200 throughout                                          | Pass    |
 | Membership and realtime                                | Deny stale sessions and unauthorized subscriptions          | Native and Lite integration workflows passed, including reconnect                   | Pass    |
 | Public accessibility                                   | Check WCAG A/AA rules and reduced motion                    | Six public pages with no automated violations in Chrome                             | Pass    |
-| Linux, full accessibility, performance, restore drills | Independent target-specific checks                          | Future verification required                                                        | Open    |
+| Independent clean installation, Linux and full accessibility | Target-specific checks | Existing Windows deployment verified. Separate host and manual testing remain | Open |
 
 Repeat the commands in README.md. Use a local Docker host for the Lite tests. See KNOWN_ISSUES.md for current limits.

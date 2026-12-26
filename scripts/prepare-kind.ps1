@@ -1,10 +1,11 @@
 $ErrorActionPreference = "Stop"
+Import-Module (Join-Path $PSHOME "Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1")
 Set-Location (Split-Path -Parent $PSScriptRoot)
 [void](New-Item -Path ".local" -ItemType Directory -Force)
 function Get-PulseOpsDependency([string]$Url,[string]$Name,[string]$Sha256) {
     $destination = Join-Path ".local" $Name
     if (-not (Test-Path -LiteralPath $destination)) {
-        Invoke-WebRequest -Uri $Url -OutFile $destination
+        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $destination
     }
     if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $Sha256) {
         throw "Unexpected checksum for $Name"

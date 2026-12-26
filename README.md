@@ -1,5 +1,9 @@
 # PulseOps
 
+**[Start here · local guide](QUICKSTART.md)** · [Open Operations](http://127.0.0.1:3400) · [Runbook](docs/OPERATIONS.md)
+
+On Windows, run `Start-PulseOps.cmd` or `pnpm run full` for the control workspace, the monitored Kubernetes app, Grafana and the incident journal. Keep the window open while using the dashboards. The local environment uses test data. See [optional infrastructure](docs/CLOUD.md) for the separate cloud templates.
+
 PulseOps manages organizations, projects, environments and local deployment requests. [CampusFlow](docs/CAMPUSFLOW.md) runs independently and supports student ordering through staff pickup.
 
 [Implementation plan](IMPLEMENTATION_PLAN.md) · [Progress](PROGRESS.md) · [Tests](TEST_REPORT.md) · [Known limits](KNOWN_ISSUES.md)

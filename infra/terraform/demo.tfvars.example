@@ -1,0 +1,3 @@
+region = "us-east-1"
+environment = "demo"
+# Supply account_id and image_id in a private, ignored .tfvars file.

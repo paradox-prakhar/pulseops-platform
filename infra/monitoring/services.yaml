@@ -15,6 +15,10 @@ data:
       scrape_interval: 10s
       evaluation_interval: 15s
     rule_files: [/etc/prometheus/slo.yml]
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets: ["alertmanager:9093"]
     scrape_configs:
       - job_name: campusflow
         dns_sd_configs:
@@ -34,6 +38,20 @@ data:
               summary: CampusFlow metrics unavailable for one minute
           - record: campus:wait_seconds:mean5m
             expr: sum(rate(campus_wait_sum[5m])) / (sum(rate(campus_wait_count[5m])) > 0)
+          - record: campus:availability:ratio5m
+            expr: '1 - (sum(rate(campus_http_requests_total{status=~"5.."}[5m])) or vector(0)) / (sum(rate(campus_http_requests_total[5m])) > 0)'
+          - record: campus:budget_remaining:ratio5m
+            expr: '1 - (1 - campus:availability:ratio5m) / 0.005'
+          - alert: CampusFlowAvailabilityBudgetSpent
+            expr: '(campus:budget_remaining:ratio5m < 0) and (sum(increase(campus_http_requests_total[5m])) >= 20)'
+            for: 30s
+            labels: {severity: critical}
+            annotations:
+              summary: Success ratio below 99.5 percent in the five-minute evaluation window
+          - alert: CampusFlowSlowAPI
+            expr: '(histogram_quantile(0.95, sum by (le) (rate(campus_http_duration_bucket[5m]))) > 0.5) and (sum(increase(campus_http_requests_total[5m])) >= 20)'
+            for: 1m
+            labels: {severity: warning}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -86,6 +104,8 @@ spec:
     - from:
         - podSelector:
             matchLabels: {app: grafana}
+        - podSelector:
+            matchLabels: {app: operations}
       ports: [{port: 9090, protocol: TCP}]
 ---
 apiVersion: v1
@@ -104,6 +124,18 @@ data:
         editable: false
         jsonData:
           timeInterval: 10s
+      - name: Campus logs
+        uid: campus-logs
+        type: loki
+        access: proxy
+        url: http://loki:3100
+        editable: false
+      - name: Campus traces
+        uid: campus-traces
+        type: tempo
+        access: proxy
+        url: http://tempo:3200
+        editable: false
   dashboards.yml: |
     apiVersion: 1
     providers:
@@ -171,6 +203,14 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress: []
   egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: loki}
+      ports: [{port: 3100, protocol: TCP}]
+    - to:
+        - podSelector:
+            matchLabels: {app: tempo}
+      ports: [{port: 3200, protocol: TCP}]
     - to:
         - podSelector:
             matchLabels: {app: prometheus}

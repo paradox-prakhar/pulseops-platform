@@ -11,3 +11,10 @@
 .local
 test-results
 *.log
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
+**/*.tfplan
+**/*.backend.hcl
+**/*.pem
+pulseops-platform

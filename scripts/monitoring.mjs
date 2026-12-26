@@ -1,5 +1,7 @@
 import { guard, apply, kubectl } from "./local-cluster.mjs";
 import { ensureImage } from "./cluster-images.mjs";
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 guard();
 for (const image of ["prom/prometheus:v3.5.0", "grafana/grafana:12.4.5"])
   await ensureImage(image);
@@ -109,7 +111,22 @@ apply({
   metadata: { name: "grafana-dashboards", namespace: "monitoring" },
   data: { "campus.json": JSON.stringify(dashboard) },
 });
-console.log(kubectl(["apply", "-f", "infra/monitoring/services.yaml"]));
+const services = readFileSync(
+  "infra/monitoring/services.yaml",
+  "utf8",
+).replaceAll("\r\n", "\n");
+const digest = createHash("sha256").update(services).digest("hex");
+console.log(
+  kubectl(
+    ["apply", "-f", "-"],
+    services.replaceAll(
+      "  template:\n    metadata:\n",
+      '  template:\n    metadata:\n      annotations: {pulseops.local/config: "' +
+        digest +
+        '"}\n',
+    ),
+  ),
+);
 for (const name of ["prometheus", "grafana"])
   console.log(
     kubectl([

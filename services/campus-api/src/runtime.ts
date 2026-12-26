@@ -174,6 +174,7 @@ const reader = new PrometheusExporter({
 const meter = new MeterProvider({ readers: [reader] }).getMeter("campusflow");
 const relayFailures = meter.createCounter("campus_relay_failures");
 export const requests = meter.createCounter("campus_http_requests");
+export const exportErrors = meter.createCounter("campus_export_errors");
 export const latency = meter.createHistogram("campus_http_duration", {
   unit: "s",
   advice: {
