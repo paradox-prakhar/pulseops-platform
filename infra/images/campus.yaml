@@ -1,0 +1,5 @@
+services:
+  campus-migrate:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:campus-migrate-bcc28fdc406b
+  campus:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:campus-bcc28fdc406b

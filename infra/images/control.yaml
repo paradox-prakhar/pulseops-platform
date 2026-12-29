@@ -1,0 +1,9 @@
+services:
+  control-migrate:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:control-migrate-bcc28fdc406b
+  control-api:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:control-api-bcc28fdc406b
+  control-web:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:control-web-bcc28fdc406b
+  worker:
+    image: ghcr.io/paradox-prakhar/pulseops-platform:worker-bcc28fdc406b

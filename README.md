@@ -2,7 +2,7 @@
 
 PulseOps is a local developer platform for managing projects, checking releases and investigating incidents. Its demo application, **CampusFlow**, lets you place a student order, process it at a canteen counter and watch the service metrics change.
 
-[Start the demo](#1-start-the-demo) · [Place an order](#4-place-and-collect-an-order) · [Run a failure drill](#7-run-a-failure-drill) · [Repeat the tests](#8-repeat-the-tests) · [Troubleshooting](#troubleshooting)
+[Start the demo](#1-start-the-demo) · [Docker images](#prebuilt-docker-images) · [Place an order](#4-place-and-collect-an-order) · [Run a failure drill](#7-run-a-failure-drill) · [Repeat the tests](#8-repeat-the-tests) · [Troubleshooting](#troubleshooting)
 
 ![PulseOps home page showing the live API indicator, Create workspace and Explore live demo](docs/screenshots/home.png)
 
@@ -260,8 +260,57 @@ Run these commands one at a time in the second terminal. Keep Full running and l
 | Staff cannot see a ticket | Check the counter, ticket number, port 3210 and `.local/kind-staff.txt`. The Compose app on 3200 has different credentials and data. |
 | Queue button is missing or disabled | Use port 3300 with an editing role. Expand any active request for the same environment. Cancel it or allow it to expire. |
 | Dashboard unavailable | Keep the launcher running. Restart only the missing forward with `pnpm desk` or `pnpm dashboard` in a separate terminal. |
+| Trace found but no matching structured log | After a long host sleep, a running pod can timestamp telemetry outside the ten-minute query window. Compare trace time with the current clock. Repeat the check on a fresh replica before relying on these measurements. |
 | Unknown cluster or failed isolation probe | Stop the demo. Use the original workspace and [operator recovery checks](docs/OPERATIONS.md). Never bypass the identity or network checks. |
 | Ports already in use | Run `pnpm run doctor` and check whether the demo is already running. Keep port 3400 available for Operations. |
+
+## Prebuilt Docker images
+
+[Download the demo bundle and SHA-256 checksum](https://github.com/paradox-prakhar/pulseops-platform/releases/tag/demo-bcc28fdc406b) · [Image source](https://github.com/paradox-prakhar/pulseops-platform/tree/bcc28fdc406b)
+
+The Linux AMD64 archive includes seven application images built from the same source revision. The **Standard** demo uses the web app, API, worker, CampusFlow and two migration images. The seventh image, Operations, needs the monitoring services, credentials and storage in the Full profile. Docker pulls PostgreSQL, Redis, RabbitMQ and Mailpit separately.
+
+Use this path **instead of starting Full** if you want to try Standard without compiling the applications. Clone the repository and install the tools in step 1. From the repository root in PowerShell, choose one image source below.
+
+### Option A · Pull from GitHub Container Registry
+
+The [publication workflow](https://github.com/paradox-prakhar/pulseops-platform/actions/runs/52444964251) pushed and inspected all seven versioned tags. To fetch only CampusFlow, run `docker pull ghcr.io/paradox-prakhar/pulseops-platform:campus-bcc28fdc406b`. To fetch the whole set, run the following loop.
+
+```powershell
+$repo = "ghcr.io/paradox-prakhar/pulseops-platform"
+foreach ($service in "campus","campus-migrate","control-web","control-api","control-migrate","worker","operations") {
+    docker pull "${repo}:${service}-bcc28fdc406b"
+    if ($LASTEXITCODE -ne 0) { throw "Could not pull $service" }
+}
+```
+
+If your registry access is restricted, use the release archive below. Otherwise continue to **Launch Standard**.
+
+### Option B · Import the Docker archive
+
+Save both release assets in your Downloads folder. The archive is a separate build of the same source with the same local tag names. Verify its checksum before importing it.
+
+```powershell
+$bundle = Join-Path $HOME "Downloads/pulseops-linux-amd64.tar"
+$expected = (Get-Content "$bundle.sha256" -Raw).Split(" ")[0]
+if ((Get-FileHash $bundle -Algorithm SHA256).Hash -ne $expected) { throw "Checksum mismatch" }
+docker load --input $bundle
+docker image ls ghcr.io/paradox-prakhar/pulseops-platform
+```
+
+### Launch Standard
+
+Prepare the local credentials, then start the images using the included Compose overrides. The setup commands preserve existing credentials.
+
+```powershell
+pnpm run setup
+node scripts/campus.mjs setup
+node scripts/standard.mjs setup
+docker compose --env-file .local/campus.env -f compose.campus.yaml -f infra/images/campus.yaml --profile standard up -d --no-build --wait
+docker compose --env-file .env --env-file .local/worker.env -f compose.yaml -f compose.standard.yaml -f infra/images/control.yaml --profile standard up -d --no-build --wait
+```
+
+Open [PulseOps](http://127.0.0.1:3300) and [Compose CampusFlow](http://127.0.0.1:3200). For student verification use [port 8026](http://127.0.0.1:8026) and for staff access use `.local/campus-staff.txt`. Follow the [Compose walkthrough](docs/CAMPUSFLOW.md). Stop Standard with `pnpm standard:stop`. For Kubernetes, Grafana and recovery drills, use [Full](#1-start-the-demo) instead.
 
 ## Smaller profiles
 
