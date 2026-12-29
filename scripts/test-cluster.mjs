@@ -135,8 +135,11 @@ try {
   await click(student, "Add Paneer tikka bowl");
   await click(student, "Place order");
   const ticket = await student.getByText(/^Ticket #\d+$/).innerText();
+  // Numbers restart daily. Staff can also see unfinished tickets from older days.
+  const counterAndDate = await student.locator("article.ticket p").innerText();
   const card = staff
     .getByRole("article")
+    .filter({ hasText: counterAndDate })
     .filter({ has: staff.getByText(ticket, { exact: true }) });
   for (const [action, status] of [
     ["Accept order", "Accepted"],

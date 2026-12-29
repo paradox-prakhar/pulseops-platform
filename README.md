@@ -4,6 +4,12 @@ PulseOps is a local developer platform for managing projects, checking releases 
 
 [Start the demo](#1-start-the-demo) · [Place an order](#4-place-and-collect-an-order) · [Run a failure drill](#7-run-a-failure-drill) · [Repeat the tests](#8-repeat-the-tests) · [Troubleshooting](#troubleshooting)
 
+![PulseOps home page showing the live API indicator, Create workspace and Explore live demo](docs/screenshots/home.png)
+
+*The running workspace on port 3300. Choose Explore live demo to inspect the API.*
+
+The screenshots follow a test order at The Commons. Ticket numbers, timestamps, measurements and release hashes will differ on your machine. The command output panels show captured results from the same local installation.
+
 ## 1. Start the demo
 
 The walkthrough uses the **Full** profile on Windows x64. It runs the workspace in Docker Compose and the monitored CampusFlow instance in a dedicated local Kubernetes cluster named `pulseops-local`. You can run the demo without an AWS account, external email service or AI key.
@@ -71,6 +77,10 @@ For a quick readiness check, open a **second PowerShell window** in the project 
 pnpm cluster:status
 ```
 
+![Infrastructure diagnostics with the control API online and PostgreSQL query timing](docs/screenshots/diagnostics.png)
+
+*The diagnostics page refreshes every 15 seconds. Your timings will vary.*
+
 ## 3. Create a workspace and check a release
 
 1. Open [Register](http://127.0.0.1:3300/register). Use a fresh test address such as `owner01@example.test` and a unique password of 12–128 characters.
@@ -80,7 +90,29 @@ pnpm cluster:status
 5. Open the project. Under **DeployShield · CampusFlow**, select **Queue Development**. Expand the newest request to see its ID, attempt number and timestamped history.
 6. Wait for **awaiting approval**. The worker has validated the local template through RabbitMQ. You can select **Cancel request** to release the environment for another run. Requests expire after 30 minutes. Failed checks have a **Retry check** action.
 
+<details>
+<summary>After registration, the workspace asks you to check your inbox</summary>
+
+![After registration, the workspace asks you to check your inbox](docs/screenshots/registration.png)
+
+*Use the workspace inbox on port 8025. The student inbox is separate.*
+
+</details>
+
+![North Campus projects list with CampusFlow in Development](docs/screenshots/projects.png)
+
+*Open CampusFlow to reach the environment and release controls.*
+
 **What this proves.** The workspace records the request and a background worker processes it. The workspace queue and the [operator's GitOps approval](#6-prepare-the-local-release-drills) are separate. Queueing a check leaves the running Kubernetes version unchanged.
+
+<details>
+<summary>DeployShield request expanded to show validation history and awaiting approval</summary>
+
+![DeployShield request expanded to show validation history and awaiting approval](docs/screenshots/deployshield.png)
+
+*The open request shows what the worker checked. This demo request was cancelled after capture.*
+
+</details>
 
 **Optional team demo.** Use **Ctrl+K** to find the project, then **Add environment** to add Staging. Go to **Team**, send an invitation to a second test address, then select **Revoke**. Open **Audit log** and find `invitation.revoked`. To demonstrate joining instead, register and sign in as the invited address in another browser profile before following the invitation link.
 
@@ -94,6 +126,10 @@ CampusFlow uses separate accounts and a separate PostgreSQL database. Keep the s
 2. Open the [CampusFlow inbox](http://127.0.0.1:8036). Follow the newest link for that student, enter the registration password, select **Verify your email** and sign in.
 3. Choose **The Commons**, add **Paneer tikka bowl** and select **Place order**. If it is sold out, pick another available item from the same counter.
 4. Note the ticket number. Leave the ticket open. Payment is due at pickup. No payment gateway is used.
+
+![The Commons menu with a Paneer tikka bowl in the student bag](docs/screenshots/menu.png)
+
+*Review the bag and select Place order.*
 
 ### Staff window
 
@@ -112,6 +148,14 @@ CampusFlow uses separate accounts and a separate PostgreSQL database. Keep the s
 
 The API checks prices and availability at checkout, assigns a daily ticket number per counter and saves the order and its history. Socket.IO tells authenticated browsers when to fetch updated data.
 
+![Staff active queue showing pending tickets and order actions](docs/screenshots/queue.png)
+
+*Match the counter, date and ticket number. Ticket numbers restart each day.*
+
+![Student order marked Collected with the ticket history expanded](docs/screenshots/pickup.png)
+
+*The student can expand Ticket history to see each change.*
+
 ## 5. Follow the order in monitoring
 
 1. Wait about 15 seconds after pickup. In [Operations](http://127.0.0.1:3400), select the refresh button. Look for **Active tickets** and **Pickups since restart**. Compare the counts before and after another order if the database already contains tickets.
@@ -120,6 +164,10 @@ The API checks prices and availability at checkout, assigns a daily ticket numbe
 4. If latency and availability show a dash, run `pnpm test:load`. This sends local menu reads from two k6 clients for 15 seconds. Wait for another scrape and refresh. These two measurements require at least 20 requests in five minutes.
 
 Prometheus checks scrape health, a 99.5% availability objective and a 500 ms p95 latency threshold. A p95 of 500 ms means 95% of measured requests finished within half a second. Grafana displays the signals. Alertmanager sends alerts to the incident journal.
+
+![Grafana order dashboard showing queue, pickups and request measurements](docs/screenshots/grafana.png)
+
+*Values are from the demo cluster. Compare pickups and the active queue before and after processing a ticket.*
 
 ## 6. Prepare the local release drills
 
@@ -150,6 +198,10 @@ Prometheus checks scrape health, a 99.5% availability objective and a 500 ms p95
 
 4. After approval succeeds, run `pnpm gitops:reconcile`. Wait for **PASS: live Argo CD revision, approved digest and ingress**. The command checks the Git revision, live image and application readiness. Approval is single-use and creates a commit in a separate local release repository. It does not publish to GitHub.
 
+![Local Argo CD status and candidate command output](docs/screenshots/gitops.png)
+
+*Captured command output from the demo. Always review the hash from your own installation.*
+
 For a changed application image, see the [GitOps build and review procedure](docs/KUBERNETES.md#local-gitops) before approving another revision.
 
 ## 7. Run a failure drill
@@ -160,6 +212,10 @@ Keep [Operations](http://127.0.0.1:3400) open. Each drill creates a temporary co
 2. Run `pnpm drill:fault`. This deliberately gives the temporary copy an unusable database address. Expect **ABORT** at 5% after five failed candidate requests. The intended result is a rejected candidate and a successful drill.
 3. Refresh the journal and expand **Development canary rejected**. Follow **Detected → Acknowledged → Investigating → Mitigating → Resolved → Closed**. The runner stops candidate requests and checks the stable menu three times before closing the incident. If verification fails, investigate the open incident using the [runbook](docs/OPERATIONS.md).
 4. Read **Likely cause** and its evidence references. The local rules engine suggests checks and cannot deploy code. Run `pnpm test:operations` immediately after the fault drill to verify the journal, receiver authorization and mobile and desktop layouts.
+
+![Operations showing a rejected canary, the incident timeline and release checks](docs/screenshots/incident.png)
+
+*The rejected candidate and the stable service have separate results. Expand the journal entry to review the recovery evidence.*
 
 This demonstrates an isolated rejection and recovery check. Production traffic shifting, automatic Git rollback and external paging remain outside the local demo.
 
@@ -180,6 +236,10 @@ Run these commands one at a time in the second terminal. Keep Full running and l
 | `pnpm test:load` | All menu checks pass, HTTP failure rate stays below 1% and p95 stays below 500 ms |
 | `pnpm test:restore` | Selected row counts match across three isolated PostgreSQL restores. Run while idle |
 | `pnpm drill` → `pnpm drill:fault` → `pnpm test:operations` | Healthy stages pass, fault is rejected and the six-event incident is verified |
+
+![Output from the chart, Grafana and operations checks](docs/screenshots/checks.png)
+
+*Captured output from the local verification scripts. Trace IDs change with each run.*
 
 **Recorded results.** The Windows demo passed the workspace and two-browser pickup journeys. One local k6 run completed 196 of 196 menu checks with a 5 ms p95. The restore drill took 8.47 seconds including setup and cleanup. It discards the temporary database and creates no durable backup. These figures describe one local run. A fresh independent machine, production capacity and disaster recovery targets remain unverified.
 
